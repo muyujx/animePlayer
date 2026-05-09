@@ -5,7 +5,12 @@ import com.animeplayer.bangumi.models.Episode
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.request.*
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.plugins.ServerResponseException
+import io.ktor.serialization.JsonConvertException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.IOException
 
 /**
  * Bangumi API内部数据模型
@@ -40,38 +45,67 @@ private data class BangumiEpisodeResponse(
 )
 
 /**
+ * Bangumi API异常
+ * @param message 错误信息
+ * @param cause 原因
+ */
+sealed class BangumiApiException(message: String, cause: Throwable? = null) : Exception(message, cause) {
+    class NetworkException(message: String, cause: Throwable? = null) : BangumiApiException(message, cause)
+    class ServerException(message: String, cause: Throwable? = null) : BangumiApiException(message, cause)
+    class ClientException(message: String, cause: Throwable? = null) : BangumiApiException(message, cause)
+    class SerializationException(message: String, cause: Throwable? = null) : BangumiApiException(message, cause)
+    class NotFoundException(message: String, cause: Throwable? = null) : BangumiApiException(message, cause)
+}
+
+/**
  * Bangumi API客户端
  * 用于获取动漫和剧集信息
  * @param httpClient Ktor HTTP客户端
+ * @param apiBaseUrl API基础URL，默认为"https://api.bgm.tv"
  */
 class BangumiApiClient(
-    private val httpClient: HttpClient
+    private val httpClient: HttpClient,
+    private val apiBaseUrl: String = "https://api.bgm.tv"
 ) {
     companion object {
-        private const val API_BASE = "https://api.bgm.tv"
+        private const val DEFAULT_API_BASE = "https://api.bgm.tv"
+
+        /**
+         * 创建使用默认配置的BangumiApiClient
+         * @param apiBaseUrl API基础URL，默认为"https://api.bgm.tv"
+         * @return BangumiApiClient实例
+         */
+        fun createDefault(apiBaseUrl: String = DEFAULT_API_BASE): BangumiApiClient {
+            return BangumiApiClient(
+                httpClient = BangumiHttpClient.create(),
+                apiBaseUrl = apiBaseUrl
+            )
+        }
     }
 
     /**
      * 获取热门动漫列表
      * @param limit 返回数量限制，默认20
      * @return 动漫列表
+     * @throws BangumiApiException 当API调用失败时
      */
     suspend fun getTrendingAnime(limit: Int = 20): List<Anime> {
-        val response: List<BangumiSubject> = httpClient.get("$API_BASE/v0/search/subjects") {
-            parameter("type", 2) // 2 = anime
-            parameter("sort", "heat") // 按热度排序
-            parameter("limit", limit)
-        }.body()
+        return try {
+            val response: List<BangumiSubject> = httpClient.get("$apiBaseUrl/v0/search/subjects") {
+                parameter("type", 2) // 2 = anime
+                parameter("sort", "heat") // 按热度排序
+                parameter("limit", limit)
+            }.body()
 
-        return response.map { subject ->
-            Anime(
-                id = subject.id.toString(),
-                title = subject.name,
-                titleCn = subject.name_cn,
-                coverUrl = subject.image,
-                rating = subject.rating?.score,
-                summary = subject.summary
-            )
+            response.map { subject -> mapSubjectToAnime(subject) }
+        } catch (e: ClientRequestException) {
+            throw BangumiApiException.ClientException("获取热门动漫列表失败: ${e.message}", e)
+        } catch (e: ServerResponseException) {
+            throw BangumiApiException.ServerException("服务器错误: ${e.message}", e)
+        } catch (e: IOException) {
+            throw BangumiApiException.NetworkException("网络连接失败: ${e.message}", e)
+        } catch (e: JsonConvertException) {
+            throw BangumiApiException.SerializationException("数据解析失败: ${e.message}", e)
         }
     }
 
@@ -79,10 +113,76 @@ class BangumiApiClient(
      * 获取动漫详情
      * @param animeId 动漫ID
      * @return 动漫详情
+     * @throws BangumiApiException 当API调用失败时
      */
     suspend fun getAnimeDetails(animeId: String): Anime {
-        val subject: BangumiSubject = httpClient.get("$API_BASE/v0/subjects/$animeId").body()
+        return try {
+            val subject: BangumiSubject = httpClient.get("$apiBaseUrl/v0/subjects/$animeId").body()
+            mapSubjectToAnime(subject)
+        } catch (e: ClientRequestException) {
+            if (e.response.status.value == 404) {
+                throw BangumiApiException.NotFoundException("动漫不存在: $animeId", e)
+            }
+            throw BangumiApiException.ClientException("获取动漫详情失败: ${e.message}", e)
+        } catch (e: ServerResponseException) {
+            throw BangumiApiException.ServerException("服务器错误: ${e.message}", e)
+        } catch (e: IOException) {
+            throw BangumiApiException.NetworkException("网络连接失败: ${e.message}", e)
+        } catch (e: JsonConvertException) {
+            throw BangumiApiException.SerializationException("数据解析失败: ${e.message}", e)
+        }
+    }
 
+    /**
+     * 获取剧集列表
+     * @param animeId 动漫ID
+     * @return 剧集列表
+     * @throws BangumiApiException 当API调用失败时
+     */
+    suspend fun getEpisodes(animeId: String): List<Episode> {
+        return try {
+            val response: BangumiEpisodeResponse = httpClient.get("$apiBaseUrl/v0/episodes") {
+                parameter("subject_id", animeId)
+                parameter("type", 0) // 0 = 正片
+            }.body()
+
+            response.data.map { episode -> mapEpisodeToEpisode(episode) }
+        } catch (e: ClientRequestException) {
+            if (e.response.status.value == 404) {
+                throw BangumiApiException.NotFoundException("动漫剧集不存在: $animeId", e)
+            }
+            throw BangumiApiException.ClientException("获取剧集列表失败: ${e.message}", e)
+        } catch (e: ServerResponseException) {
+            throw BangumiApiException.ServerException("服务器错误: ${e.message}", e)
+        } catch (e: IOException) {
+            throw BangumiApiException.NetworkException("网络连接失败: ${e.message}", e)
+        } catch (e: JsonConvertException) {
+            throw BangumiApiException.SerializationException("数据解析失败: ${e.message}", e)
+        }
+    }
+
+    /**
+     * 获取剧集播放地址
+     * @param animeId 动漫ID
+     * @param episodeId 剧集ID
+     * @return 播放地址URL
+     * @throws NotImplementedError Bangumi API不直接提供播放地址，需要实现具体的播放地址获取逻辑
+     */
+    suspend fun getEpisodePlayUrl(animeId: String, episodeId: String): String {
+        // Bangumi API不直接提供播放地址，需要实现具体的播放地址获取逻辑
+        // TODO: 实现真实的播放地址获取逻辑，可能需要：
+        // 1. 解析Bangumi的播放页面
+        // 2. 使用其他数据源获取播放地址
+        // 3. 调用第三方API
+        throw NotImplementedError("Bangumi API不直接提供播放地址，需要实现具体的播放地址获取逻辑")
+    }
+
+    /**
+     * 将BangumiSubject映射为Anime
+     * @param subject BangumiSubject数据模型
+     * @return Anime数据模型
+     */
+    private fun mapSubjectToAnime(subject: BangumiSubject): Anime {
         return Anime(
             id = subject.id.toString(),
             title = subject.name,
@@ -94,38 +194,17 @@ class BangumiApiClient(
     }
 
     /**
-     * 获取剧集列表
-     * @param animeId 动漫ID
-     * @return 剧集列表
+     * 将BangumiEpisode映射为Episode
+     * @param episode BangumiEpisode数据模型
+     * @return Episode数据模型
      */
-    suspend fun getEpisodes(animeId: String): List<Episode> {
-        val response: BangumiEpisodeResponse = httpClient.get("$API_BASE/v0/episodes") {
-            parameter("subject_id", animeId)
-            parameter("type", 0) // 0 = 正片
-        }.body()
-
-        return response.data.map { episode ->
-            Episode(
-                id = episode.id.toString(),
-                title = episode.name,
-                titleCn = episode.name_cn,
-                duration = episode.duration,
-                sort = episode.sort
-            )
-        }
-    }
-
-    /**
-     * 获取剧集播放地址
-     * @param animeId 动漫ID
-     * @param episodeId 剧集ID
-     * @return 播放地址URL
-     * @note Bangumi不直接提供播放地址，这里返回一个占位URL
-     * 实际实现中可能需要解析Bangumi的播放地址或使用其他数据源
-     */
-    suspend fun getEpisodePlayUrl(animeId: String, episodeId: String): String {
-        // Bangumi不直接提供播放地址，这里返回一个占位URL
-        // 实际实现中可能需要解析Bangumi的播放地址或使用其他数据源
-        return "https://example.com/play/$animeId/$episodeId"
+    private fun mapEpisodeToEpisode(episode: BangumiEpisode): Episode {
+        return Episode(
+            id = episode.id.toString(),
+            title = episode.name,
+            titleCn = episode.name_cn,
+            duration = episode.duration,
+            sort = episode.sort
+        )
     }
 }
