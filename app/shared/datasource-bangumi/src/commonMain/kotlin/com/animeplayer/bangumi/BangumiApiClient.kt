@@ -10,7 +10,7 @@ import io.ktor.client.plugins.ServerResponseException
 import io.ktor.serialization.JsonConvertException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.IOException
+import kotlinx.io.IOException
 
 /**
  * Bangumi API内部数据模型
