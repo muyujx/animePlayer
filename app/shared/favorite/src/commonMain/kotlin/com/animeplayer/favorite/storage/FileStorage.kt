@@ -19,3 +19,9 @@ expect class FileStorage {
      */
     suspend fun write(path: String, content: String)
 }
+
+/**
+ * 创建平台特定的FileStorage实例
+ * Android需要Context参数，JVM不需要
+ */
+expect fun createFileStorage(): FileStorage

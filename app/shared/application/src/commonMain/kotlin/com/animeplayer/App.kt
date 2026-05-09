@@ -23,6 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.animeplayer.bangumi.BangumiApiClient
+import com.animeplayer.favorite.FavoriteRepository
+import com.animeplayer.favorite.storage.createFileStorage
 import com.animeplayer.history.PlayHistory
 import com.animeplayer.history.PlayHistoryRepo
 import com.animeplayer.navigation.Screen
@@ -30,6 +33,7 @@ import com.animeplayer.source.VideoSource
 import com.animeplayer.theme.AnimePlayerTheme
 import com.animeplayer.ui.home.HomeScreen
 import com.animeplayer.ui.home.MineScreen
+import com.animeplayer.ui.home.rememberHomeScreenState
 import com.animeplayer.ui.player.PlayerScreen
 
 enum class TabItem(
@@ -43,6 +47,9 @@ enum class TabItem(
 
 @Composable
 fun App() {
+    // 初始化平台特定配置
+    initializePlatform()
+
     AnimePlayerTheme {
         Box(
             modifier = Modifier
@@ -52,6 +59,14 @@ fun App() {
             var currentTab by remember { mutableIntStateOf(0) }
             var currentScreen by remember { mutableStateOf<Screen?>(null) }
             val historyRepo = remember { PlayHistoryRepo() }
+
+            // 初始化 Bangumi API 客户端和收藏仓库
+            val bangumiApiClient = remember { BangumiApiClient.createDefault() }
+            val favoriteRepository = remember { FavoriteRepository(createFileStorage()) }
+            val homeScreenState = rememberHomeScreenState(
+                bangumiApiClient = bangumiApiClient,
+                favoriteRepository = favoriteRepository
+            )
 
             if (currentScreen == null) {
                 Scaffold(
@@ -77,6 +92,7 @@ fun App() {
                     when (TabItem.entries[currentTab]) {
                         TabItem.Home -> HomeScreen(
                             history = historyRepo.history,
+                            homeScreenState = homeScreenState,
                             onPlaySource = { source ->
                                 historyRepo.add(
                                     PlayHistory(
@@ -89,6 +105,15 @@ fun App() {
                                     )
                                 )
                                 currentScreen = Screen.Player(source)
+                            },
+                            onEpisodeClick = { animeId, episodeId ->
+                                historyRepo.add(
+                                    PlayHistory(
+                                        title = "Bangumi动漫",
+                                        source = VideoSource.Bangumi(animeId, episodeId),
+                                    )
+                                )
+                                currentScreen = Screen.Player(VideoSource.Bangumi(animeId, episodeId))
                             },
                             modifier = Modifier.padding(padding),
                         )

@@ -44,3 +44,8 @@ actual class FileStorage {
         }
     }
 }
+
+/**
+ * JVM平台创建FileStorage实例
+ */
+actual fun createFileStorage(): FileStorage = FileStorage()

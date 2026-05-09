@@ -34,13 +34,34 @@ import com.animeplayer.filepicker.rememberVideoFilePicker
 import com.animeplayer.history.PlayHistory
 import com.animeplayer.source.VideoSource
 
+/**
+ * 主页标签页枚举
+ */
+enum class HomeScreenTab(val title: String) {
+    /** URL输入和历史记录 */
+    HOME("主页"),
+    /** 热门推荐和收藏 */
+    BANGUMI("番剧")
+}
+
+/**
+ * 主页面组件
+ * @param history 播放历史列表
+ * @param homeScreenState 主页状态管理
+ * @param onPlaySource 播放视频回调
+ * @param onEpisodeClick 点击剧集回调
+ * @param modifier 修饰符
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     history: List<PlayHistory>,
+    homeScreenState: HomeScreenState,
     onPlaySource: (VideoSource) -> Unit,
+    onEpisodeClick: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var currentTab by remember { mutableStateOf(HomeScreenTab.HOME) }
     var url by remember { mutableStateOf("") }
     val pickFile = rememberVideoFilePicker { path ->
         onPlaySource(VideoSource.Local(path))
@@ -48,73 +69,150 @@ fun HomeScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("AnimePlayer") })
+            TopAppBar(
+                title = { Text("AnimePlayer") },
+                actions = {
+                    // 标签切换按钮
+                    HomeScreenTab.entries.forEach { tab ->
+                        IconButton(onClick = { currentTab = tab }) {
+                            Text(
+                                text = tab.title,
+                                color = if (currentTab == tab) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                        }
+                    }
+                }
+            )
         },
         modifier = modifier,
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    label = { Text("Video URL") },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                )
-                IconButton(
-                    onClick = {
+        when (currentTab) {
+            HomeScreenTab.HOME -> {
+                // 主页内容：URL输入和历史记录
+                HomeContent(
+                    history = history,
+                    url = url,
+                    onUrlChange = { url = it },
+                    onPlayUrl = {
                         if (url.isNotBlank()) {
                             onPlaySource(VideoSource.Http(url.trim()))
                         }
                     },
-                    enabled = url.isNotBlank(),
-                ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = "Play URL")
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = { pickFile() }) {
-                    Icon(Icons.Default.Add, contentDescription = "Open File")
-                }
-                Text("Open Local File")
-            }
-
-            if (history.isNotEmpty()) {
-                Text(
-                    "Recent",
-                    style = MaterialTheme.typography.titleMedium,
+                    onPickFile = { pickFile() },
+                    onPlaySource = onPlaySource,
+                    modifier = Modifier.padding(padding)
                 )
-                LazyColumn(
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    items(history) { item ->
-                        val sourceUrl = when (val source = item.source) {
-                            is VideoSource.Http -> source.url
-                            is VideoSource.Local -> source.uri
-                            is VideoSource.Bangumi -> "Bangumi动漫"
+            }
+            HomeScreenTab.BANGUMI -> {
+                // 番剧内容：热门推荐和收藏
+                MainLayout(
+                    trendingAnime = homeScreenState.trendingAnime,
+                    favorites = homeScreenState.favorites,
+                    selectedAnime = homeScreenState.selectedAnime,
+                    episodes = homeScreenState.episodes,
+                    isFavorite = homeScreenState.isFavorite,
+                    onAnimeClick = { anime ->
+                        homeScreenState.selectAnime(anime)
+                    },
+                    onEpisodeClick = { episode ->
+                        homeScreenState.selectedAnime?.let { anime ->
+                            onEpisodeClick(anime.id, episode.id)
                         }
-                        ListItem(
-                            headlineContent = { Text(item.title) },
-                            supportingContent = { Text(sourceUrl) },
-                            modifier = Modifier.clickable { onPlaySource(item.source) },
-                        )
+                    },
+                    onFavoriteClick = {
+                        homeScreenState.toggleFavorite()
+                    },
+                    onRemoveFavorite = { animeId ->
+                        homeScreenState.removeFavorite(animeId)
+                    },
+                    modifier = Modifier.padding(padding)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 主页内容组件
+ * @param history 播放历史列表
+ * @param url URL输入值
+ * @param onUrlChange URL输入变化回调
+ * @param onPlayUrl 播放URL回调
+ * @param onPickFile 选择文件回调
+ * @param onPlaySource 播放视频回调
+ * @param modifier 修饰符
+ */
+@Composable
+private fun HomeContent(
+    history: List<PlayHistory>,
+    url: String,
+    onUrlChange: (String) -> Unit,
+    onPlayUrl: () -> Unit,
+    onPickFile: () -> Unit,
+    onPlaySource: (VideoSource) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = url,
+                onValueChange = onUrlChange,
+                label = { Text("Video URL") },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+            )
+            IconButton(
+                onClick = onPlayUrl,
+                enabled = url.isNotBlank(),
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = "Play URL")
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onPickFile) {
+                Icon(Icons.Default.Add, contentDescription = "Open File")
+            }
+            Text("Open Local File")
+        }
+
+        if (history.isNotEmpty()) {
+            Text(
+                "Recent",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            LazyColumn(
+                contentPadding = PaddingValues(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(history) { item ->
+                    val sourceUrl = when (val source = item.source) {
+                        is VideoSource.Http -> source.url
+                        is VideoSource.Local -> source.uri
+                        is VideoSource.Bangumi -> "Bangumi动漫"
                     }
+                    ListItem(
+                        headlineContent = { Text(item.title) },
+                        supportingContent = { Text(sourceUrl) },
+                        modifier = Modifier.clickable { onPlaySource(item.source) },
+                    )
                 }
             }
         }
