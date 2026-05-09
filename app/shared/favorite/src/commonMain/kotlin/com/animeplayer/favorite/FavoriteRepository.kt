@@ -1,6 +1,7 @@
 package com.animeplayer.favorite
 
 import com.animeplayer.favorite.models.FavoriteAnime
+import com.animeplayer.favorite.storage.FileStorage
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
@@ -9,11 +10,13 @@ import kotlinx.serialization.json.Json
 /**
  * 收藏数据访问层
  * 提供收藏的增删查功能，使用JSON文件存储
+ * @param fileStorage 平台特定的文件存储实现
  */
-class FavoriteRepository {
+class FavoriteRepository(private val fileStorage: FileStorage) {
     private val favorites = mutableListOf<FavoriteAnime>()
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
+    private val storagePath = "favorites.json"
 
     /**
      * 添加收藏
@@ -81,19 +84,18 @@ class FavoriteRepository {
     }
 
     /**
-     * 平台特定的文件读取方法
-     * 需要由各平台实现
+     * 从文件读取收藏数据
+     * @return 文件内容字符串
      */
     private suspend fun readFileContent(): String {
-        // 需要平台特定实现
-        return ""
+        return fileStorage.read(storagePath)
     }
 
     /**
-     * 平台特定的文件写入方法
-     * 需要由各平台实现
+     * 写入收藏数据到文件
+     * @param content 要写入的内容
      */
     private suspend fun writeFileContent(content: String) {
-        // 需要平台特定实现
+        fileStorage.write(storagePath, content)
     }
 }
