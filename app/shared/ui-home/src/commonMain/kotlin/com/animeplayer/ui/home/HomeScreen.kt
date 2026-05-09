@@ -107,7 +107,7 @@ fun HomeScreen(
                         val sourceUrl = when (val source = item.source) {
                             is VideoSource.Http -> source.url
                             is VideoSource.Local -> source.uri
-                            is VideoSource.Bangumi -> "Bangumi: ${source.animeId}"
+                            is VideoSource.Bangumi -> "Bangumi动漫"
                         }
                         ListItem(
                             headlineContent = { Text(item.title) },
