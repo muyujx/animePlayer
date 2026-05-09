@@ -335,6 +335,10 @@ internal class ExtendedTitleBarWindowProc(
             val flag = SWP_NOZORDER or SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_ASYNCWINDOWPOS
             user32.SetWindowPos(windowHandle, null, 0, 0, 0, 0, flag or SWP_HIDEWINDOW)
             user32.SetWindowPos(windowHandle, null, 0, 0, 0, 0, flag or SWP_SHOWWINDOW)
+        } else {
+            // Windows 11: 强制刷新窗口框架，确保 WM_NCCALCSIZE 重新计算
+            val flag = SWP_NOZORDER or SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE
+            user32.SetWindowPos(windowHandle, null, 0, 0, 0, 0, flag)
         }
     }
 

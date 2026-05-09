@@ -131,21 +131,21 @@ internal fun FrameWindowScope.WindowsWindowFrame(
         // 扩展窗口内容到标题栏区域
         ExtendToTitleBar(frameState)
 
-        // 绘制 Compose Windows 标题栏（无动画，确保位置固定）
-        if (frameState.isTitleBarVisible) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .zIndex(2f)
-                    .ifThen(platformWindow.isUndecoratedFullscreen) {
-                        hoverable(titleBarInteractionSource)
-                    },
-            ) {
+        // 绘制 Compose Windows 标题栏
+        AnimatedVisibility(
+            visible = frameState.isTitleBarVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .ifThen(frameState.isTitleBarVisible && platformWindow.isUndecoratedFullscreen) {
+                    hoverable(titleBarInteractionSource)
+                }
+                .fillMaxWidth()
+                .onSizeChanged(frameState::updateTitleBarInsets)
+                .wrapContentWidth(AbsoluteAlignment.Right),
+        ) {
             Row(
-                modifier = Modifier
-                    .onSizeChanged(frameState::updateTitleBarInsets)
-                    .onSizeChanged(frameState::updateCaptionButtonsInset)
-                    .zIndex(1f),
+                modifier = Modifier.onSizeChanged(frameState::updateCaptionButtonsInset),
             ) {
                 CompositionLocalProvider(
                     LocalCaptionIconFamily provides rememberFontIconFamily().value,
@@ -174,7 +174,6 @@ internal fun FrameWindowScope.WindowsWindowFrame(
                 }
             }
         }
-    }
 
         // 标题栏隐藏时顶部的悬停感知区域
         if (!frameState.isTitleBarVisible) {
