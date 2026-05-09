@@ -41,6 +41,10 @@ fun PlayerScreen(
         when (source) {
             is VideoSource.Http -> controller.setMedia(source.url)
             is VideoSource.Local -> controller.setMedia(source.uri)
+            is VideoSource.Bangumi -> {
+                // TODO: 从 Bangumi API 获取实际播放链接
+                // 目前使用占位符
+            }
         }
     }
 
@@ -54,6 +58,7 @@ fun PlayerScreen(
     val title = when (source) {
         is VideoSource.Http -> source.url.substringAfterLast("/")
         is VideoSource.Local -> source.uri.substringAfterLast("/").substringAfterLast("\\")
+        is VideoSource.Bangumi -> "Bangumi动漫"
     }
 
     Box(

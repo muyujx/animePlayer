@@ -83,6 +83,7 @@ fun App() {
                                         title = when (source) {
                                             is VideoSource.Http -> source.url.substringAfterLast("/")
                                             is VideoSource.Local -> source.uri.substringAfterLast("/").substringAfterLast("\\")
+                                            is VideoSource.Bangumi -> "Bangumi动漫"
                                         },
                                         source = source,
                                     )
