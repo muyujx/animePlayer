@@ -1,6 +1,7 @@
 package com.animeplayer.ui.home
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -206,11 +207,15 @@ fun rememberHomeScreenState(
     favoriteRepository: FavoriteRepository
 ): HomeScreenState {
     val coroutineScope = rememberCoroutineScope()
-    return remember(bangumiApiClient, favoriteRepository) {
+    val state = remember(bangumiApiClient, favoriteRepository) {
         HomeScreenState(
             bangumiApiClient = bangumiApiClient,
             favoriteRepository = favoriteRepository,
             coroutineScope = coroutineScope
         )
     }
+    LaunchedEffect(state) {
+        state.initialize()
+    }
+    return state
 }
