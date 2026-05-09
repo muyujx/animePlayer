@@ -1,0 +1,25 @@
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+.kotlin/
+
+# Android build outputs
+/captures
+.externalNativeBuild
+.cxx
+
+# Local source files
+**/local.kt
+
+### IntelliJ IDEA ###
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+
+### Mac OS ###
+.DS_Store
+
+docs

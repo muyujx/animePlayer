@@ -1,0 +1,21 @@
+<component name="ProjectRunConfigurationManager">
+    <configuration default="false" name="Run Android App" type="AndroidRunConfigurationType" factoryName="Android">
+        <module name="animePlayer.androidApp.main" />
+        <option name="ANDROID_EXTENSION_CONFIGURATION" value="" />
+        <option name="DEPLOY_BEHAVIOR" value="default" />
+        <option name="TASK_NAME" value="assembleDebug" />
+        <option name="TARGET_SELECTION_MODE" value="SHOW_DIALOG" />
+        <option name="SHOW_DIALOG" value="true" />
+        <option name="CLEAR_LOGCAT" value="false" />
+        <option name="SHOW_LOGCAT_AUTOMATICALLY" value="true" />
+        <option name="CHECK_SKIPPED_PROCESS" value="true" />
+        <option name="ALLOW_RUNNABLE_RESTART" value="true" />
+        <option name="DEBUG_PROCESS" value="false" />
+        <option name="DEBUG_READY" value="false" />
+        <option name="FORCE_DEBUG" value="false" />
+        <option name="LAUNCH_ACTIVITY" value="true" />
+        <method v="2">
+            <option name="Android.Gradle.BeforeRunTask" enabled="true" />
+        </method>
+    </configuration>
+</component>
