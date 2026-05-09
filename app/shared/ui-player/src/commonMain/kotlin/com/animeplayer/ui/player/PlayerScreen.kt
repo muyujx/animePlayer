@@ -32,18 +32,21 @@ fun PlayerScreen(
     val controller = rememberPlayerController()
     val state by controller.state.collectAsState()
     var controlsVisible by remember { mutableStateOf(true) }
+    var localError by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(Unit) {
         onDispose { controller.release() }
     }
 
     LaunchedEffect(source) {
+        localError = null
         when (source) {
             is VideoSource.Http -> controller.setMedia(source.url)
             is VideoSource.Local -> controller.setMedia(source.uri)
             is VideoSource.Bangumi -> {
                 // TODO: 从 Bangumi API 获取实际播放链接
-                // 目前使用占位符
+                // 暂时显示错误提示
+                localError = "Bangumi播放功能暂未实现"
             }
         }
     }
@@ -80,7 +83,8 @@ fun PlayerScreen(
             )
         }
 
-        state.error?.let { error ->
+        val errorMessage = localError ?: state.error
+        errorMessage?.let { error ->
             Box(
                 modifier = Modifier.align(Alignment.Center),
                 contentAlignment = Alignment.Center,
