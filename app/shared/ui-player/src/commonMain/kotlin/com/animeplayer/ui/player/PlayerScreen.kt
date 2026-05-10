@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.animeplayer.bangumi.models.Anime
 import com.animeplayer.bangumi.models.Episode
+import com.animeplayer.datasource.web.WebMediaSourceManager
 import com.animeplayer.player.PlayerSurface
 import com.animeplayer.player.rememberPlayerController
 import com.animeplayer.source.VideoSource
@@ -67,56 +68,50 @@ fun PlayerScreen(
     episodes: List<Episode> = emptyList(),
     onEpisodeClick: (Episode) -> Unit = {}
 ) {
-    Logger.debug("PlayerScreen", "PlayerScreen 开始初始化")
-
     val controller = rememberPlayerController()
-    Logger.debug("PlayerScreen", "PlayerController 已创建: ${controller::class.simpleName}")
-
     val state by controller.state.collectAsState()
-    Logger.debug("PlayerScreen", "PlayerState 已收集: isPlaying=${state.isPlaying}, isBuffering=${state.isBuffering}, error=${state.error}")
-
     var controlsVisible by remember { mutableStateOf(true) }
     var localError by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(Unit) {
-        Logger.debug("PlayerScreen", "DisposableEffect 注册")
-        onDispose {
-            Logger.debug("PlayerScreen", "DisposableEffect onDispose 调用")
-            controller.release()
-        }
+        onDispose { controller.release() }
     }
 
     LaunchedEffect(source) {
-        Logger.debug("PlayerScreen", "LaunchedEffect(source) 开始执行, source=$source")
         localError = null
         when (source) {
             is VideoSource.Http -> {
-                Logger.debug("PlayerScreen", "设置 HTTP 媒体: ${source.url}")
                 controller.setMedia(source.url)
             }
             is VideoSource.Local -> {
-                Logger.debug("PlayerScreen", "设置本地媒体: ${source.uri}")
                 controller.setMedia(source.uri)
             }
             is VideoSource.Bangumi -> {
-                Logger.debug("PlayerScreen", "Bangumi 源，animeId=${source.animeId}, episodeId=${source.episodeId}")
-                localError = "正在从海星动漫获取播放地址..."
+                Logger.debug("PlayerScreen", "Bangumi源: animeName=${source.animeName}, episodeSort=${source.episodeSort}")
+                localError = "正在获取播放地址..."
 
                 try {
-                    // 通过海星动漫获取播放地址
-                    val playInfo = HaiXingVideoSource.getPlayUrlFromBangumi(
-                        animeId = source.animeId,
-                        episodeId = source.episodeId,
-                        animeName = source.animeName,
-                        episodeSort = source.episodeSort
-                    )
+                    val webSourceManager = WebMediaSourceManager()
+                    source.sourceName?.let { name ->
+                        webSourceManager.setCurrentSourceByName(name)
+                    }
+                    val currentSourceName = webSourceManager.getCurrentSource().name
+                    Logger.debug("PlayerScreen", "使用数据源: $currentSourceName")
+                    localError = "正在从${currentSourceName}获取播放地址..."
 
-                    if (playInfo != null && playInfo.isValid) {
+                    val playInfo = source.animeName?.let { animeName ->
+                        webSourceManager.getPlayUrlByEpisode(
+                            animeName = animeName,
+                            episodeSort = source.episodeSort ?: 1
+                        )
+                    }
+
+                    if (playInfo != null) {
                         Logger.debug("PlayerScreen", "获取到视频URL: ${playInfo.videoUrl}")
                         localError = null
                         controller.setMedia(playInfo.videoUrl)
                     } else {
-                        Logger.debug("PlayerScreen", "未找到有效的播放地址")
+                        Logger.debug("PlayerScreen", "未找到播放地址, 数据源=$currentSourceName, animeName=${source.animeName}")
                         localError = "未找到该集的播放地址"
                     }
                 } catch (e: Exception) {
@@ -124,23 +119,29 @@ fun PlayerScreen(
                     localError = "获取播放地址失败: ${e.message}"
                 }
             }
-            is VideoSource.HaiXing -> {
-                Logger.debug("PlayerScreen", "海星动漫源，animeId=${source.animeId}, episodeIndex=${source.episodeIndex}")
+            is VideoSource.Web -> {
+                Logger.debug("PlayerScreen", "Web源: animeName=${source.animeName}, episodeSort=${source.episodeSort}")
                 localError = "正在获取播放地址..."
 
                 try {
-                    val playInfo = HaiXingVideoSource.getPlayUrl(
-                        animeId = source.animeId,
-                        sourceIndex = source.sourceIndex,
-                        episodeIndex = source.episodeIndex
+                    val webSourceManager = WebMediaSourceManager()
+                    source.sourceName?.let { name ->
+                        webSourceManager.setCurrentSourceByName(name)
+                    }
+                    val currentSourceName = webSourceManager.getCurrentSource().name
+                    localError = "正在从${currentSourceName}获取播放地址..."
+
+                    val playInfo = webSourceManager.getPlayUrlByEpisode(
+                        animeName = source.animeName,
+                        episodeSort = source.episodeSort ?: 1
                     )
 
-                    if (playInfo != null && playInfo.isValid) {
+                    if (playInfo != null) {
                         Logger.debug("PlayerScreen", "获取到视频URL: ${playInfo.videoUrl}")
                         localError = null
                         controller.setMedia(playInfo.videoUrl)
                     } else {
-                        Logger.debug("PlayerScreen", "未找到有效的播放地址")
+                        Logger.debug("PlayerScreen", "未找到播放地址, 数据源=$currentSourceName, animeName=${source.animeName}")
                         localError = "未找到该集的播放地址"
                     }
                 } catch (e: Exception) {
@@ -149,11 +150,9 @@ fun PlayerScreen(
                 }
             }
         }
-        Logger.debug("PlayerScreen", "LaunchedEffect(source) 执行完成")
     }
 
     LaunchedEffect(controlsVisible) {
-        Logger.debug("PlayerScreen", "LaunchedEffect(controlsVisible) 执行, controlsVisible=$controlsVisible")
         if (controlsVisible) {
             delay(3000)
             controlsVisible = false
@@ -165,10 +164,16 @@ fun PlayerScreen(
         is VideoSource.Bangumi -> source.episodeId
         else -> ""
     }
-    val currentEpisodeName = if (source is VideoSource.Bangumi && episodes.isNotEmpty()) {
-        episodes.find { it.id == currentEpisodeId }?.let { it.titleCn ?: it.title }
-    } else {
-        null
+    val currentEpisodeName = when (source) {
+        is VideoSource.Bangumi -> {
+            if (episodes.isNotEmpty()) {
+                episodes.find { it.id == currentEpisodeId }?.let { it.titleCn ?: it.title }
+            } else {
+                source.animeName
+            }
+        }
+        is VideoSource.Web -> source.animeName
+        else -> null
     }
     Logger.debug("PlayerScreen", "当前剧集: id=$currentEpisodeId, name=$currentEpisodeName")
 
@@ -177,7 +182,6 @@ fun PlayerScreen(
 
     // 当有错误时，自动隐藏控制栏的定时器不应生效
     LaunchedEffect(controlsVisible, hasError) {
-        Logger.debug("PlayerScreen", "LaunchedEffect(controlsVisible, hasError) 执行, controlsVisible=$controlsVisible, hasError=$hasError")
         if (controlsVisible && !hasError) {
             delay(3000)
             controlsVisible = false
@@ -188,18 +192,14 @@ fun PlayerScreen(
     val topBarVisible = controlsVisible || hasError
     val bottomBarVisible = controlsVisible || hasError
 
-    Logger.debug("PlayerScreen", "开始渲染布局")
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
     ) {
         val isWideScreen = maxWidth > 800.dp
-        Logger.debug("PlayerScreen", "屏幕宽度: $maxWidth, isWideScreen: $isWideScreen")
 
         if (isWideScreen) {
-            // PC端：左右分栏
-            Logger.debug("PlayerScreen", "使用左右分栏布局")
             Row(modifier = Modifier.fillMaxSize()) {
                 // 左侧：播放器区域
                 Column(
@@ -267,7 +267,6 @@ fun PlayerScreen(
             }
         } else {
             // 移动端：上下分栏
-            Logger.debug("PlayerScreen", "使用上下分栏布局")
             Column(modifier = Modifier.fillMaxSize()) {
                 // 顶部：返回按钮 + 集数名称（有错误时始终显示）
                 PlayerTopBar(
@@ -325,7 +324,7 @@ fun PlayerScreen(
             }
         }
     }
-    Logger.debug("PlayerScreen", "PlayerScreen 渲染完成")
+
 }
 
 /**
@@ -350,21 +349,16 @@ private fun PlayerContent(
     ) {
         // 只有在没有错误时才渲染播放器表面
         if (errorMessage == null) {
-            Logger.debug("PlayerScreen", "准备渲染 PlayerSurface")
             PlayerSurface(
                 controller = controller,
                 modifier = Modifier
                     .fillMaxSize()
                     .clickable { onControlsVisibleChange(!controlsVisible) }
             )
-            Logger.debug("PlayerScreen", "PlayerSurface 渲染完成")
-        } else {
-            Logger.debug("PlayerScreen", "跳过 PlayerSurface 渲染，存在错误: $errorMessage")
         }
 
         // 加载指示器
         if (state.isBuffering && !state.isPlaying && errorMessage == null) {
-            Logger.debug("PlayerScreen", "显示加载指示器")
             androidx.compose.material3.CircularProgressIndicator(
                 modifier = Modifier.align(Alignment.Center),
                 color = Color.White
@@ -373,7 +367,6 @@ private fun PlayerContent(
 
         // 错误信息
         errorMessage?.let { error ->
-            Logger.debug("PlayerScreen", "显示错误信息: $error")
             Box(
                 modifier = Modifier.align(Alignment.Center),
                 contentAlignment = Alignment.Center

@@ -134,7 +134,7 @@ fun App() {
                                             is VideoSource.Http -> source.url.substringAfterLast("/")
                                             is VideoSource.Local -> source.uri.substringAfterLast("/").substringAfterLast("\\")
                                             is VideoSource.Bangumi -> "Bangumi动漫"
-                                            is VideoSource.HaiXing -> "海星动漫"
+                                            is VideoSource.Web -> source.animeName
                                         },
                                         source = source,
                                     )
@@ -188,7 +188,7 @@ fun App() {
                                             is VideoSource.Http -> source.url.substringAfterLast("/")
                                             is VideoSource.Local -> source.uri.substringAfterLast("/").substringAfterLast("\\")
                                             is VideoSource.Bangumi -> "Bangumi动漫"
-                                            is VideoSource.HaiXing -> "海星动漫"
+                                            is VideoSource.Web -> source.animeName
                                         },
                                         source = source,
                                     )
@@ -225,14 +225,15 @@ fun App() {
                                 isLoading = homeScreenState.isLoading,
                                 errorMessage = homeScreenState.errorMessage,
                                 onEpisodeClick = { episode ->
+                                    val animeName = anime.titleCn ?: anime.title
                                     historyRepo.add(
                                         PlayHistory(
-                                            title = anime.titleCn ?: anime.title,
-                                            source = VideoSource.Bangumi(anime.id, episode.id),
+                                            title = animeName,
+                                            source = VideoSource.Bangumi(anime.id, episode.id, animeName = animeName),
                                         )
                                     )
                                     currentScreen = Screen.Player(
-                                        source = VideoSource.Bangumi(anime.id, episode.id),
+                                        source = VideoSource.Bangumi(anime.id, episode.id, animeName = animeName),
                                         animeId = anime.id
                                     )
                                 },
@@ -295,14 +296,15 @@ fun App() {
                             onEpisodeClick = { episode ->
                                 // 换集时更新播放源，保留animeId用于返回
                                 if (isBangumiSource && anime != null) {
+                                    val animeName = anime.titleCn ?: anime.title
                                     historyRepo.add(
                                         PlayHistory(
-                                            title = anime.titleCn ?: anime.title,
-                                            source = VideoSource.Bangumi(anime.id, episode.id),
+                                            title = animeName,
+                                            source = VideoSource.Bangumi(anime.id, episode.id, animeName = animeName),
                                         )
                                     )
                                     currentScreen = Screen.Player(
-                                        source = VideoSource.Bangumi(anime.id, episode.id),
+                                        source = VideoSource.Bangumi(anime.id, episode.id, animeName = animeName),
                                         animeId = screen.animeId
                                     )
                                 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -17,17 +18,27 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.animeplayer.cef.DesktopWebViewVideoExtractorFactory
+import com.animeplayer.datasource.web.WebMediaSourceManager
 import com.animeplayer.platform.PlatformWindow
 import com.animeplayer.platform.window.HandleWindowsWindowProc
 import com.animeplayer.platform.window.rememberLayoutHitTestOwner
 import com.animeplayer.ui.foundation.Platform
 import com.animeplayer.ui.foundation.currentPlatform
 import com.animeplayer.ui.foundation.layout.LocalPlatformWindow
+import com.animeplayer.utils.logging.Logger
 import com.animeplayer.window.WindowFrame
 import com.animeplayer.window.WindowStateRepository
 import java.awt.Dimension
+import java.io.File
 
 fun main() = application {
+    // 初始化 CEF WebView 视频提取器
+    val cacheDir = File(System.getProperty("java.io.tmpdir"), "animeplayer-jcef")
+    cacheDir.mkdirs()
+    Logger.debug("Main", "启动 JDK: ${System.getProperty("java.home")}, vendor=${System.getProperty("java.vm.vendor")}")
+    WebMediaSourceManager.webViewVideoExtractorFactory = DesktopWebViewVideoExtractorFactory(cacheDir)
+
     val windowStateRepository = remember { WindowStateRepository() }
     val savedState = remember { windowStateRepository.load() }
 
@@ -87,13 +98,17 @@ fun main() = application {
 
     Window(
         onCloseRequest = {
-            // 关闭前保存窗口状态
             saveWindowState()
+            DesktopWebViewVideoExtractorFactory.dispose()
             exitApplication()
         },
         state = initialWindowState,
         title = "AnimePlayer",
     ) {
+        DisposableEffect(Unit) {
+            onDispose { DesktopWebViewVideoExtractorFactory.dispose() }
+        }
+
         window.minimumSize = Dimension(320, 480)
 
         SideEffect {

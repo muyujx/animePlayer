@@ -50,7 +50,7 @@ fun MineScreen(
                         is VideoSource.Http -> source.url
                         is VideoSource.Local -> source.uri
                         is VideoSource.Bangumi -> "Bangumi: ${source.animeId}"
-                        is VideoSource.HaiXing -> "海星动漫: ${source.animeId}"
+                        is VideoSource.Web -> "网页源: ${source.animeName}"
                     }
                     ListItem(
                         headlineContent = { Text(item.title) },

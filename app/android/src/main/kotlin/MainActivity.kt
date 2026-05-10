@@ -5,13 +5,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.animeplayer.App
-import com.animeplayer.initializeAndroidPlatform
+import com.animeplayer.datasource.web.WebMediaSourceManager
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 初始化 Android 平台配置
         initializeAndroidPlatform(this)
+        // 初始化 Android 平台上下文
+        AndroidPlatformContext.init(this)
+        // 设置 WebView 视频提取器工厂
+        WebMediaSourceManager.webViewVideoExtractorFactory = AndroidWebViewVideoExtractorFactory()
+        
         enableEdgeToEdge()
         setContent {
             App()
