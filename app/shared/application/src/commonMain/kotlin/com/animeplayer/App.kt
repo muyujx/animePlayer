@@ -23,6 +23,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -249,10 +250,46 @@ fun App() {
                         }
                     }
                     is Screen.Player -> {
+                        // 获取番剧信息（仅 Bangumi 源）
+                        val isBangumiSource = screen.source is VideoSource.Bangumi
+                        
+                        // 如果是 Bangumi 源但没有选中的动漫，尝试加载
+                        LaunchedEffect(screen.source) {
+                            if (isBangumiSource && homeScreenState.selectedAnime == null) {
+                                val bangumiSource = screen.source as VideoSource.Bangumi
+                                homeScreenState.loadAnimeDetails(bangumiSource.animeId)
+                            }
+                        }
+                        
+                        val anime = if (isBangumiSource) {
+                            homeScreenState.selectedAnime
+                        } else {
+                            null
+                        }
+                        val episodes = if (isBangumiSource) {
+                            homeScreenState.episodes
+                        } else {
+                            emptyList()
+                        }
+
                         PlayerScreen(
                             source = screen.source,
                             onBack = { currentScreen = null },
                             modifier = Modifier.fillMaxSize(),
+                            anime = anime,
+                            episodes = episodes,
+                            onEpisodeClick = { episode ->
+                                // 换集时更新播放源
+                                if (isBangumiSource && anime != null) {
+                                    historyRepo.add(
+                                        PlayHistory(
+                                            title = anime.titleCn ?: anime.title,
+                                            source = VideoSource.Bangumi(anime.id, episode.id),
+                                        )
+                                    )
+                                    currentScreen = Screen.Player(VideoSource.Bangumi(anime.id, episode.id))
+                                }
+                            }
                         )
                     }
                     else -> {}

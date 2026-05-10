@@ -21,6 +21,7 @@ kotlin {
             implementation(libs.compose.ui)
             implementation(libs.kotlinx.serialization.json)
             implementation(project(":utils:serialization"))
+            implementation(project(":utils:logging"))
         }
         androidMain.dependencies {
             implementation(libs.androidx.core.ktx)

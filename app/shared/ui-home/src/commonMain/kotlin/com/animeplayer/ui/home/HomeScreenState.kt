@@ -110,7 +110,7 @@ class HomeScreenState(
      * 加载动漫详情和剧集列表
      * @param animeId 动漫ID
      */
-    private fun loadAnimeDetails(animeId: String) {
+    fun loadAnimeDetails(animeId: String) {
         coroutineScope.launch {
             isLoading = true
             errorMessage = null
