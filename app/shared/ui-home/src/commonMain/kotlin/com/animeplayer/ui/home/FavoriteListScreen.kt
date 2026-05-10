@@ -10,9 +10,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.animeplayer.bangumi.models.Anime
 import com.animeplayer.favorite.models.FavoriteAnime
+import com.animeplayer.ui.foundation.AsyncImage
 
 /**
  * 收藏列表页面
@@ -79,11 +81,13 @@ private fun FavoriteItem(
         ) {
             // 动漫封面
             favorite.coverUrl?.let { url ->
-                // 这里需要实现图片加载，暂时使用占位符
-                Box(
+                AsyncImage(
+                    model = url,
+                    contentDescription = favorite.titleCn ?: favorite.title,
                     modifier = Modifier
                         .size(60.dp)
-                        .padding(end = 16.dp)
+                        .padding(end = 16.dp),
+                    contentScale = ContentScale.Crop,
                 )
             }
 

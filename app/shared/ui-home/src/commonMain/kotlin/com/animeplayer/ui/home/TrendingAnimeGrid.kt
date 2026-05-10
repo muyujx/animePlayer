@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.animeplayer.bangumi.models.Anime
+import com.animeplayer.ui.foundation.AsyncImage
 
 /**
  * 热门番剧网格组件
@@ -129,18 +130,12 @@ private fun TrendingAnimeCard(
                         .aspectRatio(0.75f) // 3:4 比例
                         .clip(MaterialTheme.shapes.medium)
                 ) {
-                    // 暂时使用占位符，后续添加图片加载库
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = anime.titleCn?.take(1) ?: anime.title.take(1),
-                            style = MaterialTheme.typography.headlineLarge
-                        )
-                    }
+                    AsyncImage(
+                        model = url,
+                        contentDescription = anime.titleCn ?: anime.title,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
                 }
             }
 

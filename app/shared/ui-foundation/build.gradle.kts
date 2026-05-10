@@ -20,6 +20,9 @@ kotlin {
             implementation(libs.compose.ui)
             implementation(libs.compose.material3)
             implementation(libs.compose.foundation)
+            implementation(libs.coil.core)
+            implementation(libs.coil.compose.core)
+            implementation(libs.coil.network.ktor3)
         }
         jvmMain.dependencies {
             implementation(libs.jna)

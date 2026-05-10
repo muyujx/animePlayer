@@ -7,8 +7,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.animeplayer.bangumi.models.Anime
+import com.animeplayer.ui.foundation.AsyncImage
 
 /**
  * 动漫列表页面
@@ -59,11 +61,13 @@ private fun AnimeItem(
         ) {
             // 动漫封面
             anime.coverUrl?.let { url ->
-                // 这里需要实现图片加载，暂时使用占位符
-                Box(
+                AsyncImage(
+                    model = url,
+                    contentDescription = anime.titleCn ?: anime.title,
                     modifier = Modifier
                         .size(80.dp)
-                        .padding(end = 16.dp)
+                        .padding(end = 16.dp),
+                    contentScale = ContentScale.Crop,
                 )
             }
 
