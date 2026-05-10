@@ -23,6 +23,7 @@ kotlin {
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
                 implementation(libs.kotlinx.serialization.json)
+                implementation(libs.vlcj)
             }
         }
     }
@@ -32,9 +33,14 @@ compose.desktop {
     application {
         mainClass = "com.animeplayer.MainKt"
 
+        // 配置 VLC 本地库路径
+        val vlcLibDir = file("appResources/windows-x64/lib").absolutePath
+        jvmArgs("-Djava.library.path=$vlcLibDir")
+
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "AnimePlayer"
+            appResourcesRootDir.set(file("appResources"))
         }
     }
 }
