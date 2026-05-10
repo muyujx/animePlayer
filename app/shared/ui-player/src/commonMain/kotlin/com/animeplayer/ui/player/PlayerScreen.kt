@@ -1,7 +1,11 @@
 package com.animeplayer.ui.player
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -14,7 +18,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,12 +40,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.animeplayer.bangumi.models.Anime
 import com.animeplayer.bangumi.models.Episode
 import com.animeplayer.player.PlayerSurface
 import com.animeplayer.player.rememberPlayerController
 import com.animeplayer.source.VideoSource
+import com.animeplayer.util.formatDuration
 import com.animeplayer.utils.logging.Logger
 import kotlinx.coroutines.delay
 
@@ -124,30 +140,54 @@ fun PlayerScreen(
             // PC端：左右分栏
             Logger.debug("PlayerScreen", "使用左右分栏布局")
             Row(modifier = Modifier.fillMaxSize()) {
-                // 左侧：播放器（垂直居中，黑色背景，覆盖整个左侧）
-                Box(
+                // 左侧：播放器区域
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxSize()
-                        .background(Color.Black),
-                    contentAlignment = Alignment.Center
+                        .background(Color.Black)
                 ) {
+                    // 顶部：返回按钮 + 集数名称
+                    PlayerTopBar(
+                        title = currentEpisodeName ?: "",
+                        onBack = onBack,
+                        visible = controlsVisible
+                    )
+
+                    // 中间：播放器（垂直居中）
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        PlayerContent(
-                            source = source,
-                            controller = controller,
-                            state = state,
-                            controlsVisible = controlsVisible,
-                            localError = localError,
-                            episodeName = currentEpisodeName,
-                            onBack = onBack,
-                            onControlsVisibleChange = { controlsVisible = it }
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(16f / 9f)
+                        ) {
+                            PlayerContent(
+                                source = source,
+                                controller = controller,
+                                state = state,
+                                controlsVisible = controlsVisible,
+                                localError = localError,
+                                onControlsVisibleChange = { controlsVisible = it }
+                            )
+                        }
                     }
+
+                    // 底部：播放控制按钮
+                    PlayerBottomBar(
+                        state = state,
+                        visible = controlsVisible,
+                        onPlayPause = {
+                            if (state.isPlaying) controller.pause() else controller.play()
+                        },
+                        onSeek = { fraction ->
+                            controller.seekTo((fraction * state.duration).toLong())
+                        }
+                    )
                 }
 
                 // 右侧：番剧信息面板（仅 Bangumi 源显示）
@@ -168,7 +208,14 @@ fun PlayerScreen(
             // 移动端：上下分栏
             Logger.debug("PlayerScreen", "使用上下分栏布局")
             Column(modifier = Modifier.fillMaxSize()) {
-                // 顶部：播放器
+                // 顶部：返回按钮 + 集数名称
+                PlayerTopBar(
+                    title = currentEpisodeName ?: "",
+                    onBack = onBack,
+                    visible = controlsVisible
+                )
+
+                // 播放器
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -185,12 +232,22 @@ fun PlayerScreen(
                             state = state,
                             controlsVisible = controlsVisible,
                             localError = localError,
-                            episodeName = currentEpisodeName,
-                            onBack = onBack,
                             onControlsVisibleChange = { controlsVisible = it }
                         )
                     }
                 }
+
+                // 底部：播放控制按钮
+                PlayerBottomBar(
+                    state = state,
+                    visible = controlsVisible,
+                    onPlayPause = {
+                        if (state.isPlaying) controller.pause() else controller.play()
+                    },
+                    onSeek = { fraction ->
+                        controller.seekTo((fraction * state.duration).toLong())
+                    }
+                )
 
                 // 下方：番剧信息面板（仅 Bangumi 源显示）
                 if (source is VideoSource.Bangumi && anime != null) {
@@ -211,7 +268,7 @@ fun PlayerScreen(
 }
 
 /**
- * 播放器内容组件
+ * 播放器内容组件（仅视频画面）
  */
 @Composable
 private fun PlayerContent(
@@ -220,20 +277,10 @@ private fun PlayerContent(
     state: com.animeplayer.player.PlayerState,
     controlsVisible: Boolean,
     localError: String?,
-    episodeName: String?,
-    onBack: () -> Unit,
     onControlsVisibleChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val errorMessage = localError ?: state.error
-
-    // 确定显示的标题
-    val displayTitle = when {
-        episodeName != null -> episodeName
-        source is VideoSource.Http -> source.url.substringAfterLast("/")
-        source is VideoSource.Local -> source.uri.substringAfterLast("/").substringAfterLast("\\")
-        else -> ""
-    }
 
     Box(
         modifier = modifier
@@ -277,24 +324,117 @@ private fun PlayerContent(
                 )
             }
         }
+    }
+}
 
-        // 播放控制
-        Logger.debug("PlayerScreen", "准备渲染 PlayerControls")
-        PlayerControls(
-            title = displayTitle,
-            state = state,
-            visible = controlsVisible,
-            onBack = onBack,
-            onPlayPause = {
-                Logger.debug("PlayerScreen", "播放/暂停按钮点击, 当前状态: isPlaying=${state.isPlaying}")
-                if (state.isPlaying) controller.pause() else controller.play()
-            },
-            onSeek = { fraction ->
-                Logger.debug("PlayerScreen", "seek 操作: fraction=$fraction, duration=${state.duration}")
-                controller.seekTo((fraction * state.duration).toLong())
-            },
-            modifier = Modifier.fillMaxSize()
-        )
-        Logger.debug("PlayerScreen", "PlayerControls 渲染完成")
+/**
+ * 顶部栏：返回按钮 + 集数名称
+ */
+@Composable
+private fun PlayerTopBar(
+    title: String,
+    onBack: () -> Unit,
+    visible: Boolean,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = modifier
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0x80000000))
+                .statusBarsPadding()
+                .padding(vertical = 4.dp)
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "返回",
+                    tint = Color.White
+                )
+            }
+            Text(
+                text = title,
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 16.dp)
+            )
+        }
+    }
+}
+
+/**
+ * 底部栏：进度条 + 播放控制按钮
+ */
+@Composable
+private fun PlayerBottomBar(
+    state: com.animeplayer.player.PlayerState,
+    visible: Boolean,
+    onPlayPause: () -> Unit,
+    onSeek: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xAA000000))
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            // 进度条
+            if (state.duration > 0) {
+                Slider(
+                    value = if (state.duration > 0) state.currentPosition.toFloat() / state.duration.toFloat() else 0f,
+                    onValueChange = onSeek,
+                    colors = SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.primary,
+                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            // 控制按钮和时间
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onPlayPause) {
+                        Icon(
+                            imageVector = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (state.isPlaying) "暂停" else "播放",
+                            tint = Color.White
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        "${formatDuration(state.currentPosition)} / ${formatDuration(state.duration)}",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                if (state.isBuffering) {
+                    Text("缓冲中...", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
     }
 }
