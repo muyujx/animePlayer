@@ -66,14 +66,14 @@ class HomeScreenState(
     }
 
     /**
-     * 加载热门动漫列表
+     * 加载热门动漫列表（使用 Bangumi Next API）
      */
     fun loadTrendingAnime() {
         coroutineScope.launch {
             isLoading = true
             errorMessage = null
             try {
-                trendingAnime = bangumiApiClient.getTrendingAnime()
+                trendingAnime = bangumiApiClient.getTrendingFromNext()
             } catch (e: Exception) {
                 errorMessage = "加载热门动漫失败: ${e.message}"
             } finally {

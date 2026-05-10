@@ -58,10 +58,6 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     var currentTab by remember { mutableStateOf(HomeScreenTab.HOME) }
-    var url by remember { mutableStateOf("") }
-    val pickFile = rememberVideoFilePicker { path ->
-        onPlaySource(VideoSource.Local(path))
-    }
 
     Column(modifier = modifier) {
         // 标签切换按钮
@@ -85,17 +81,10 @@ fun HomeScreen(
 
         when (currentTab) {
             HomeScreenTab.HOME -> {
-                // 主页内容：URL输入和历史记录
+                // 主页内容：热门番剧和历史记录
                 HomeContent(
                     history = history,
-                    url = url,
-                    onUrlChange = { url = it },
-                    onPlayUrl = {
-                        if (url.isNotBlank()) {
-                            onPlaySource(VideoSource.Http(url.trim()))
-                        }
-                    },
-                    onPickFile = { pickFile() },
+                    homeScreenState = homeScreenState,
                     onPlaySource = onPlaySource,
                     modifier = Modifier.weight(1f)
                 )
@@ -132,52 +121,14 @@ fun HomeScreen(
 /**
  * 主页内容组件
  * @param history 播放历史列表
+ * @param homeScreenState 主页状态管理
  * @param onPlaySource 播放视频回调
  * @param modifier 修饰符
  */
 @Composable
 fun HomeContent(
     history: List<PlayHistory>,
-    onPlaySource: (VideoSource) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var url by remember { mutableStateOf("") }
-    val pickFile = rememberVideoFilePicker { path ->
-        onPlaySource(VideoSource.Local(path))
-    }
-
-    HomeContent(
-        history = history,
-        url = url,
-        onUrlChange = { url = it },
-        onPlayUrl = {
-            if (url.isNotBlank()) {
-                onPlaySource(VideoSource.Http(url.trim()))
-            }
-        },
-        onPickFile = { pickFile() },
-        onPlaySource = onPlaySource,
-        modifier = modifier,
-    )
-}
-
-/**
- * 主页内容组件（内部实现）
- * @param history 播放历史列表
- * @param url URL输入值
- * @param onUrlChange URL输入变化回调
- * @param onPlayUrl 播放URL回调
- * @param onPickFile 选择文件回调
- * @param onPlaySource 播放视频回调
- * @param modifier 修饰符
- */
-@Composable
-private fun HomeContent(
-    history: List<PlayHistory>,
-    url: String,
-    onUrlChange: (String) -> Unit,
-    onPlayUrl: () -> Unit,
-    onPickFile: () -> Unit,
+    homeScreenState: HomeScreenState,
     onPlaySource: (VideoSource) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -187,37 +138,22 @@ private fun HomeContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OutlinedTextField(
-                value = url,
-                onValueChange = onUrlChange,
-                label = { Text("Video URL") },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-            )
-            IconButton(
-                onClick = onPlayUrl,
-                enabled = url.isNotBlank(),
-            ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = "Play URL")
-            }
-        }
+        // 热门番剧网格
+        Text(
+            "热门番剧",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        TrendingAnimeGrid(
+            animeList = homeScreenState.trendingAnime,
+            onAnimeClick = { anime ->
+                // 点击番剧后的处理（暂不实现详情页）
+            },
+            isLoading = homeScreenState.isLoading,
+            errorMessage = homeScreenState.errorMessage,
+            modifier = Modifier.weight(1f)
+        )
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onPickFile) {
-                Icon(Icons.Default.Add, contentDescription = "Open File")
-            }
-            Text("Open Local File")
-        }
-
+        // 播放历史
         if (history.isNotEmpty()) {
             Text(
                 "Recent",

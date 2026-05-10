@@ -5,6 +5,7 @@ import com.animeplayer.bangumi.models.Episode
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.request.*
+import io.ktor.client.statement.bodyAsText
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.ServerResponseException
 import io.ktor.serialization.JsonConvertException
@@ -42,6 +43,51 @@ private data class BangumiEpisode(
 @Serializable
 private data class BangumiEpisodeResponse(
     val data: List<BangumiEpisode>
+)
+
+/**
+ * Bangumi Next API 热门条目数据模型
+ */
+@Serializable
+private data class TrendingResponse(
+    val data: List<TrendingItem>,
+    val total: Int = 0
+)
+
+@Serializable
+private data class TrendingItem(
+    val subject: TrendingSubject,
+    val count: Int = 0
+)
+
+@Serializable
+private data class TrendingSubject(
+    val id: Int,
+    val name: String,
+    val nameCN: String? = null,
+    val type: Int = 0,
+    val info: String? = null,
+    val rating: TrendingRating? = null,
+    val locked: Boolean = false,
+    val nsfw: Boolean = false,
+    val images: TrendingImages? = null
+)
+
+@Serializable
+private data class TrendingRating(
+    val rank: Int? = null,
+    val count: List<Int>? = null,
+    val score: Double? = null,
+    val total: Int? = null
+)
+
+@Serializable
+private data class TrendingImages(
+    val large: String? = null,
+    val common: String? = null,
+    val medium: String? = null,
+    val small: String? = null,
+    val grid: String? = null
 )
 
 /**
@@ -105,6 +151,47 @@ class BangumiApiClient(
         } catch (e: IOException) {
             throw BangumiApiException.NetworkException("网络连接失败: ${e.message}", e)
         } catch (e: JsonConvertException) {
+            throw BangumiApiException.SerializationException("数据解析失败: ${e.message}", e)
+        }
+    }
+
+    /**
+     * 从 Bangumi Next API 获取热门番剧列表
+     * @param limit 返回数量限制，默认20，最大100
+     * @return 番剧列表
+     * @throws BangumiApiException 当API调用失败时
+     */
+    suspend fun getTrendingFromNext(limit: Int = 20): List<Anime> {
+        return try {
+            val nextApiBaseUrl = "https://next.bgm.tv"
+            val httpResponse = httpClient.get("$nextApiBaseUrl/p1/trending/subjects") {
+                parameter("type", 2) // 2 = anime
+                parameter("limit", limit)
+            }
+            
+            // 打印原始响应内容
+            val rawResponse = httpResponse.bodyAsText()
+            println("Bangumi API 原始响应: $rawResponse")
+            
+            val response: TrendingResponse = httpResponse.body()
+            println("Bangumi API 解析后数据: ${response.data.size} 条记录")
+            response.data.forEach { item ->
+                val subject = item.subject
+                println("  - ID: ${subject.id}, 名称: ${subject.name}, 中文名: ${subject.nameCN}, 图片: ${subject.images?.large}")
+            }
+            
+            response.data.map { item -> mapTrendingSubjectToAnime(item.subject) }
+        } catch (e: ClientRequestException) {
+            println("Bangumi API 客户端错误: ${e.message}")
+            throw BangumiApiException.ClientException("获取热门番剧列表失败: ${e.message}", e)
+        } catch (e: ServerResponseException) {
+            println("Bangumi API 服务器错误: ${e.message}")
+            throw BangumiApiException.ServerException("服务器错误: ${e.message}", e)
+        } catch (e: IOException) {
+            println("Bangumi API 网络错误: ${e.message}")
+            throw BangumiApiException.NetworkException("网络连接失败: ${e.message}", e)
+        } catch (e: JsonConvertException) {
+            println("Bangumi API 解析错误: ${e.message}")
             throw BangumiApiException.SerializationException("数据解析失败: ${e.message}", e)
         }
     }
@@ -190,6 +277,22 @@ class BangumiApiClient(
             coverUrl = subject.image,
             rating = subject.rating?.score,
             summary = subject.summary
+        )
+    }
+
+    /**
+     * 将TrendingSubject映射为Anime
+     * @param subject TrendingSubject数据模型
+     * @return Anime数据模型
+     */
+    private fun mapTrendingSubjectToAnime(subject: TrendingSubject): Anime {
+        return Anime(
+            id = subject.id.toString(),
+            title = subject.name,
+            titleCn = subject.nameCN,
+            coverUrl = subject.images?.large ?: subject.images?.common ?: subject.images?.medium,
+            rating = subject.rating?.score,
+            summary = null
         )
     }
 

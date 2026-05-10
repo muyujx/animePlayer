@@ -241,9 +241,10 @@ private fun MainTabContent(
 
     when (MainTab.entries[currentTab]) {
         MainTab.Home -> {
-            // 首页：URL输入和历史记录
+            // 首页：热门番剧、URL输入和历史记录
             HomeContent(
                 history = historyRepo.history,
+                homeScreenState = homeScreenState,
                 onPlaySource = onPlaySource,
                 modifier = contentModifier,
             )
