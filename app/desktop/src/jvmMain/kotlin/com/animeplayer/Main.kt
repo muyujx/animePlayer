@@ -8,9 +8,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.animeplayer.platform.PlatformWindow
@@ -20,14 +24,74 @@ import com.animeplayer.ui.foundation.Platform
 import com.animeplayer.ui.foundation.currentPlatform
 import com.animeplayer.ui.foundation.layout.LocalPlatformWindow
 import com.animeplayer.window.WindowFrame
+import com.animeplayer.window.WindowStateRepository
 import java.awt.Dimension
 
 fun main() = application {
-    val windowState = rememberWindowState()
+    val windowStateRepository = remember { WindowStateRepository() }
+    val savedState = remember { windowStateRepository.load() }
+
+    val defaultSize = DpSize(1280.dp, 800.dp)
+
+    // 计算初始窗口状态
+    val initialWindowState = rememberWindowState(
+        size = if (savedState != null && !savedState.hasUnspecified()) {
+            val savedSize = windowStateRepository.getSize(savedState)
+            val savedPosition = WindowPosition(
+                x = windowStateRepository.getPosition(savedState).first,
+                y = windowStateRepository.getPosition(savedState).second,
+            )
+            if (windowStateRepository.isWindowStateValid(savedSize, savedPosition)) {
+                savedSize
+            } else {
+                defaultSize
+            }
+        } else {
+            defaultSize
+        },
+        position = if (savedState != null && !savedState.hasUnspecified()) {
+            val savedSize = windowStateRepository.getSize(savedState)
+            val savedPosition = WindowPosition(
+                x = windowStateRepository.getPosition(savedState).first,
+                y = windowStateRepository.getPosition(savedState).second,
+            )
+            if (windowStateRepository.isWindowStateValid(savedSize, savedPosition)) {
+                savedPosition
+            } else {
+                WindowPosition.Aligned(Alignment.Center)
+            }
+        } else {
+            WindowPosition.Aligned(Alignment.Center)
+        }
+    )
+
+    // 保存窗口状态的函数
+    val saveWindowState = {
+        val currentSize = initialWindowState.size
+        val currentPosition = initialWindowState.position
+        
+        val newState = windowStateRepository.fromDpSize(
+            x = currentPosition.x,
+            y = currentPosition.y,
+            size = currentSize,
+        )
+        
+        if (windowStateRepository.isWindowStateValid(
+                windowSize = currentSize,
+                windowPosition = currentPosition,
+            )
+        ) {
+            windowStateRepository.save(newState)
+        }
+    }
 
     Window(
-        onCloseRequest = ::exitApplication,
-        state = windowState,
+        onCloseRequest = {
+            // 关闭前保存窗口状态
+            saveWindowState()
+            exitApplication()
+        },
+        state = initialWindowState,
         title = "AnimePlayer",
     ) {
         window.minimumSize = Dimension(800, 600)
@@ -44,11 +108,11 @@ fun main() = application {
         }
 
         CompositionLocalProvider(
-            LocalPlatformWindow provides remember(window.windowHandle, this, windowState, platform, layoutHitTestOwner) {
+            LocalPlatformWindow provides remember(window.windowHandle, this, initialWindowState, platform, layoutHitTestOwner) {
                 PlatformWindow(
                     windowHandle = window.windowHandle,
                     windowScope = this,
-                    windowState = windowState,
+                    windowState = initialWindowState,
                     platform = platform,
                     layoutHitTestOwner = layoutHitTestOwner,
                 )
@@ -57,8 +121,11 @@ fun main() = application {
             HandleWindowsWindowProc()
 
             WindowFrame(
-                windowState = windowState,
-                onCloseRequest = ::exitApplication,
+                windowState = initialWindowState,
+                onCloseRequest = {
+                    saveWindowState()
+                    exitApplication()
+                },
             ) {
                 MainWindowContent()
             }

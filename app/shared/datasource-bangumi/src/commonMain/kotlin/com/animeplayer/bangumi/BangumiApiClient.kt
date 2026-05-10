@@ -5,7 +5,6 @@ import com.animeplayer.bangumi.models.Episode
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.request.*
-import io.ktor.client.statement.bodyAsText
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.ServerResponseException
 import io.ktor.serialization.JsonConvertException
@@ -164,34 +163,19 @@ class BangumiApiClient(
     suspend fun getTrendingFromNext(limit: Int = 20): List<Anime> {
         return try {
             val nextApiBaseUrl = "https://next.bgm.tv"
-            val httpResponse = httpClient.get("$nextApiBaseUrl/p1/trending/subjects") {
+            val response: TrendingResponse = httpClient.get("$nextApiBaseUrl/p1/trending/subjects") {
                 parameter("type", 2) // 2 = anime
                 parameter("limit", limit)
-            }
-            
-            // 打印原始响应内容
-            val rawResponse = httpResponse.bodyAsText()
-            println("Bangumi API 原始响应: $rawResponse")
-            
-            val response: TrendingResponse = httpResponse.body()
-            println("Bangumi API 解析后数据: ${response.data.size} 条记录")
-            response.data.forEach { item ->
-                val subject = item.subject
-                println("  - ID: ${subject.id}, 名称: ${subject.name}, 中文名: ${subject.nameCN}, 图片: ${subject.images?.large}")
-            }
-            
+            }.body()
+
             response.data.map { item -> mapTrendingSubjectToAnime(item.subject) }
         } catch (e: ClientRequestException) {
-            println("Bangumi API 客户端错误: ${e.message}")
             throw BangumiApiException.ClientException("获取热门番剧列表失败: ${e.message}", e)
         } catch (e: ServerResponseException) {
-            println("Bangumi API 服务器错误: ${e.message}")
             throw BangumiApiException.ServerException("服务器错误: ${e.message}", e)
         } catch (e: IOException) {
-            println("Bangumi API 网络错误: ${e.message}")
             throw BangumiApiException.NetworkException("网络连接失败: ${e.message}", e)
         } catch (e: JsonConvertException) {
-            println("Bangumi API 解析错误: ${e.message}")
             throw BangumiApiException.SerializationException("数据解析失败: ${e.message}", e)
         }
     }
