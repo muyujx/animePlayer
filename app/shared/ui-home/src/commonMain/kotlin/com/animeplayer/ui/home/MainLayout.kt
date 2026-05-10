@@ -1,9 +1,6 @@
 package com.animeplayer.ui.home
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -12,16 +9,9 @@ import com.animeplayer.bangumi.models.Episode
 import com.animeplayer.favorite.models.FavoriteAnime
 
 /**
- * 主页标签页枚举
- * @param title 标签页标题
- */
-enum class HomeTab(val title: String) {
-    HOT("热门推荐"),
-    FAVORITE("我的收藏")
-}
-
-/**
  * 主页面布局组件
+ * 简化版本，只负责渲染内容，不包含导航逻辑
+ *
  * @param trendingAnime 热门动漫列表
  * @param favorites 收藏列表
  * @param selectedAnime 当前选中的动漫
@@ -46,54 +36,23 @@ fun MainLayout(
     onRemoveFavorite: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedTab by remember { mutableStateOf(HomeTab.HOT) }
-
-    Row(modifier = modifier) {
-        // 左侧导航栏（桌面端）
-        NavigationRail {
-            NavigationRailItem(
-                selected = selectedTab == HomeTab.HOT,
-                onClick = { selectedTab = HomeTab.HOT },
-                icon = { Icon(Icons.Default.Home, contentDescription = "热门推荐") },
-                label = { Text("热门推荐") }
+    // 直接显示内容，不再包含导航逻辑
+    Box(modifier = modifier) {
+        if (selectedAnime != null) {
+            // 显示剧集列表
+            EpisodeListScreen(
+                anime = selectedAnime,
+                episodes = episodes,
+                isFavorite = isFavorite,
+                onEpisodeClick = onEpisodeClick,
+                onFavoriteClick = onFavoriteClick
             )
-            NavigationRailItem(
-                selected = selectedTab == HomeTab.FAVORITE,
-                onClick = { selectedTab = HomeTab.FAVORITE },
-                icon = { Icon(Icons.Default.Favorite, contentDescription = "我的收藏") },
-                label = { Text("我的收藏") }
+        } else {
+            // 显示热门动漫列表
+            AnimeListScreen(
+                animeList = trendingAnime,
+                onAnimeClick = onAnimeClick
             )
-        }
-
-        // 内容区域
-        Box(modifier = Modifier.weight(1f)) {
-            when (selectedTab) {
-                HomeTab.HOT -> {
-                    if (selectedAnime != null) {
-                        // 显示剧集列表
-                        EpisodeListScreen(
-                            anime = selectedAnime,
-                            episodes = episodes,
-                            isFavorite = isFavorite,
-                            onEpisodeClick = onEpisodeClick,
-                            onFavoriteClick = onFavoriteClick
-                        )
-                    } else {
-                        // 显示热门动漫列表
-                        AnimeListScreen(
-                            animeList = trendingAnime,
-                            onAnimeClick = onAnimeClick
-                        )
-                    }
-                }
-                HomeTab.FAVORITE -> {
-                    FavoriteListScreen(
-                        favorites = favorites,
-                        onAnimeClick = onAnimeClick,
-                        onRemoveFavorite = onRemoveFavorite
-                    )
-                }
-            }
         }
     }
 }

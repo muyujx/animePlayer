@@ -13,15 +13,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +49,6 @@ enum class HomeScreenTab(val title: String) {
  * @param onEpisodeClick 点击剧集回调
  * @param modifier 修饰符
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     history: List<PlayHistory>,
@@ -67,29 +63,26 @@ fun HomeScreen(
         onPlaySource(VideoSource.Local(path))
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("AnimePlayer") },
-                actions = {
-                    // 标签切换按钮
-                    HomeScreenTab.entries.forEach { tab ->
-                        IconButton(onClick = { currentTab = tab }) {
-                            Text(
-                                text = tab.title,
-                                color = if (currentTab == tab) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
-                            )
+    Column(modifier = modifier) {
+        // 标签切换按钮
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            HomeScreenTab.entries.forEach { tab ->
+                IconButton(onClick = { currentTab = tab }) {
+                    Text(
+                        text = tab.title,
+                        color = if (currentTab == tab) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
                         }
-                    }
+                    )
                 }
-            )
-        },
-        modifier = modifier,
-    ) { padding ->
+            }
+        }
+
         when (currentTab) {
             HomeScreenTab.HOME -> {
                 // 主页内容：URL输入和历史记录
@@ -104,7 +97,7 @@ fun HomeScreen(
                     },
                     onPickFile = { pickFile() },
                     onPlaySource = onPlaySource,
-                    modifier = Modifier.padding(padding)
+                    modifier = Modifier.weight(1f)
                 )
             }
             HomeScreenTab.BANGUMI -> {
@@ -129,7 +122,7 @@ fun HomeScreen(
                     onRemoveFavorite = { animeId ->
                         homeScreenState.removeFavorite(animeId)
                     },
-                    modifier = Modifier.padding(padding)
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -138,6 +131,38 @@ fun HomeScreen(
 
 /**
  * 主页内容组件
+ * @param history 播放历史列表
+ * @param onPlaySource 播放视频回调
+ * @param modifier 修饰符
+ */
+@Composable
+fun HomeContent(
+    history: List<PlayHistory>,
+    onPlaySource: (VideoSource) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var url by remember { mutableStateOf("") }
+    val pickFile = rememberVideoFilePicker { path ->
+        onPlaySource(VideoSource.Local(path))
+    }
+
+    HomeContent(
+        history = history,
+        url = url,
+        onUrlChange = { url = it },
+        onPlayUrl = {
+            if (url.isNotBlank()) {
+                onPlaySource(VideoSource.Http(url.trim()))
+            }
+        },
+        onPickFile = { pickFile() },
+        onPlaySource = onPlaySource,
+        modifier = modifier,
+    )
+}
+
+/**
+ * 主页内容组件（内部实现）
  * @param history 播放历史列表
  * @param url URL输入值
  * @param onUrlChange URL输入变化回调
