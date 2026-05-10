@@ -100,8 +100,53 @@ fun PlayerScreen(
             }
             is VideoSource.Bangumi -> {
                 Logger.debug("PlayerScreen", "Bangumi 源，animeId=${source.animeId}, episodeId=${source.episodeId}")
-                // TODO: 从 Bangumi API 获取实际播放链接
-                localError = "Bangumi播放功能暂未实现"
+                localError = "正在从海星动漫获取播放地址..."
+
+                try {
+                    // 通过海星动漫获取播放地址
+                    val playInfo = HaiXingVideoSource.getPlayUrlFromBangumi(
+                        animeId = source.animeId,
+                        episodeId = source.episodeId,
+                        animeName = source.animeName,
+                        episodeSort = source.episodeSort
+                    )
+
+                    if (playInfo != null && playInfo.isValid) {
+                        Logger.debug("PlayerScreen", "获取到视频URL: ${playInfo.videoUrl}")
+                        localError = null
+                        controller.setMedia(playInfo.videoUrl)
+                    } else {
+                        Logger.debug("PlayerScreen", "未找到有效的播放地址")
+                        localError = "未找到该集的播放地址"
+                    }
+                } catch (e: Exception) {
+                    Logger.debug("PlayerScreen", "获取播放地址失败: ${e.message}")
+                    localError = "获取播放地址失败: ${e.message}"
+                }
+            }
+            is VideoSource.HaiXing -> {
+                Logger.debug("PlayerScreen", "海星动漫源，animeId=${source.animeId}, episodeIndex=${source.episodeIndex}")
+                localError = "正在获取播放地址..."
+
+                try {
+                    val playInfo = HaiXingVideoSource.getPlayUrl(
+                        animeId = source.animeId,
+                        sourceIndex = source.sourceIndex,
+                        episodeIndex = source.episodeIndex
+                    )
+
+                    if (playInfo != null && playInfo.isValid) {
+                        Logger.debug("PlayerScreen", "获取到视频URL: ${playInfo.videoUrl}")
+                        localError = null
+                        controller.setMedia(playInfo.videoUrl)
+                    } else {
+                        Logger.debug("PlayerScreen", "未找到有效的播放地址")
+                        localError = "未找到该集的播放地址"
+                    }
+                } catch (e: Exception) {
+                    Logger.debug("PlayerScreen", "获取播放地址失败: ${e.message}")
+                    localError = "获取播放地址失败: ${e.message}"
+                }
             }
         }
         Logger.debug("PlayerScreen", "LaunchedEffect(source) 执行完成")
@@ -127,6 +172,22 @@ fun PlayerScreen(
     }
     Logger.debug("PlayerScreen", "当前剧集: id=$currentEpisodeId, name=$currentEpisodeName")
 
+    // 判断是否有错误（本地错误或播放器错误）
+    val hasError = localError != null || state.error != null
+
+    // 当有错误时，自动隐藏控制栏的定时器不应生效
+    LaunchedEffect(controlsVisible, hasError) {
+        Logger.debug("PlayerScreen", "LaunchedEffect(controlsVisible, hasError) 执行, controlsVisible=$controlsVisible, hasError=$hasError")
+        if (controlsVisible && !hasError) {
+            delay(3000)
+            controlsVisible = false
+        }
+    }
+
+    // 有错误时强制显示顶部栏（返回按钮）和底部栏
+    val topBarVisible = controlsVisible || hasError
+    val bottomBarVisible = controlsVisible || hasError
+
     Logger.debug("PlayerScreen", "开始渲染布局")
     BoxWithConstraints(
         modifier = modifier
@@ -147,11 +208,11 @@ fun PlayerScreen(
                         .fillMaxSize()
                         .background(Color.Black)
                 ) {
-                    // 顶部：返回按钮 + 集数名称
+                    // 顶部：返回按钮 + 集数名称（有错误时始终显示）
                     PlayerTopBar(
                         title = currentEpisodeName ?: "",
                         onBack = onBack,
-                        visible = controlsVisible
+                        visible = topBarVisible
                     )
 
                     // 中间：播放器（垂直居中）
@@ -177,10 +238,10 @@ fun PlayerScreen(
                         }
                     }
 
-                    // 底部：播放控制按钮
+                    // 底部：播放控制按钮（有错误时始终显示）
                     PlayerBottomBar(
                         state = state,
-                        visible = controlsVisible,
+                        visible = bottomBarVisible,
                         onPlayPause = {
                             if (state.isPlaying) controller.pause() else controller.play()
                         },
@@ -208,11 +269,11 @@ fun PlayerScreen(
             // 移动端：上下分栏
             Logger.debug("PlayerScreen", "使用上下分栏布局")
             Column(modifier = Modifier.fillMaxSize()) {
-                // 顶部：返回按钮 + 集数名称
+                // 顶部：返回按钮 + 集数名称（有错误时始终显示）
                 PlayerTopBar(
                     title = currentEpisodeName ?: "",
                     onBack = onBack,
-                    visible = controlsVisible
+                    visible = topBarVisible
                 )
 
                 // 播放器
@@ -237,10 +298,10 @@ fun PlayerScreen(
                     }
                 }
 
-                // 底部：播放控制按钮
+                // 底部：播放控制按钮（有错误时始终显示）
                 PlayerBottomBar(
                     state = state,
-                    visible = controlsVisible,
+                    visible = bottomBarVisible,
                     onPlayPause = {
                         if (state.isPlaying) controller.pause() else controller.play()
                     },

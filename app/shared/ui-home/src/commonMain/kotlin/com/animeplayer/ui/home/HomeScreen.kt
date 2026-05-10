@@ -44,7 +44,6 @@ enum class HomeScreenTab(val title: String) {
 
 /**
  * 主页面组件
- * @param history 播放历史列表
  * @param homeScreenState 主页状态管理
  * @param onPlaySource 播放视频回调
  * @param onEpisodeClick 点击剧集回调
@@ -53,7 +52,6 @@ enum class HomeScreenTab(val title: String) {
  */
 @Composable
 fun HomeScreen(
-    history: List<PlayHistory>,
     homeScreenState: HomeScreenState,
     onPlaySource: (VideoSource) -> Unit,
     onEpisodeClick: (String, String) -> Unit,
@@ -84,9 +82,8 @@ fun HomeScreen(
 
         when (currentTab) {
             HomeScreenTab.HOME -> {
-                // 主页内容：热门番剧和历史记录
+                // 主页内容：热门番剧
                 HomeContent(
-                    history = history,
                     homeScreenState = homeScreenState,
                     onPlaySource = onPlaySource,
                     onAnimeClick = onAnimeClick,
@@ -124,7 +121,6 @@ fun HomeScreen(
 
 /**
  * 主页内容组件
- * @param history 播放历史列表
  * @param homeScreenState 主页状态管理
  * @param onPlaySource 播放视频回调
  * @param onAnimeClick 点击番剧回调
@@ -132,7 +128,6 @@ fun HomeScreen(
  */
 @Composable
 fun HomeContent(
-    history: List<PlayHistory>,
     homeScreenState: HomeScreenState,
     onPlaySource: (VideoSource) -> Unit,
     onAnimeClick: (Anime) -> Unit,
@@ -156,30 +151,5 @@ fun HomeContent(
             errorMessage = homeScreenState.errorMessage,
             modifier = Modifier.weight(1f)
         )
-
-        // 播放历史
-        if (history.isNotEmpty()) {
-            Text(
-                "Recent",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            LazyColumn(
-                contentPadding = PaddingValues(vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                items(history) { item ->
-                    val sourceUrl = when (val source = item.source) {
-                        is VideoSource.Http -> source.url
-                        is VideoSource.Local -> source.uri
-                        is VideoSource.Bangumi -> "Bangumi动漫"
-                    }
-                    ListItem(
-                        headlineContent = { Text(item.title) },
-                        supportingContent = { Text(sourceUrl) },
-                        modifier = Modifier.clickable { onPlaySource(item.source) },
-                    )
-                }
-            }
-        }
     }
 }

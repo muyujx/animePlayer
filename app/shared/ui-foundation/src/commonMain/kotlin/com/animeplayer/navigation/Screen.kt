@@ -18,6 +18,10 @@ sealed class Screen {
     /**
      * 播放器页面
      * @param source 视频源
+     * @param animeId 关联的动漫ID（用于返回详情页）
      */
-    data class Player(val source: VideoSource) : Screen()
+    data class Player(
+        val source: VideoSource,
+        val animeId: String? = null
+    ) : Screen()
 }

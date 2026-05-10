@@ -134,6 +134,7 @@ fun App() {
                                             is VideoSource.Http -> source.url.substringAfterLast("/")
                                             is VideoSource.Local -> source.uri.substringAfterLast("/").substringAfterLast("\\")
                                             is VideoSource.Bangumi -> "Bangumi动漫"
+                                            is VideoSource.HaiXing -> "海星动漫"
                                         },
                                         source = source,
                                     )
@@ -187,6 +188,7 @@ fun App() {
                                             is VideoSource.Http -> source.url.substringAfterLast("/")
                                             is VideoSource.Local -> source.uri.substringAfterLast("/").substringAfterLast("\\")
                                             is VideoSource.Bangumi -> "Bangumi动漫"
+                                            is VideoSource.HaiXing -> "海星动漫"
                                         },
                                         source = source,
                                     )
@@ -229,7 +231,10 @@ fun App() {
                                             source = VideoSource.Bangumi(anime.id, episode.id),
                                         )
                                     )
-                                    currentScreen = Screen.Player(VideoSource.Bangumi(anime.id, episode.id))
+                                    currentScreen = Screen.Player(
+                                        source = VideoSource.Bangumi(anime.id, episode.id),
+                                        animeId = anime.id
+                                    )
                                 },
                                 onFavoriteClick = {
                                     homeScreenState.toggleFavorite()
@@ -274,12 +279,21 @@ fun App() {
 
                         PlayerScreen(
                             source = screen.source,
-                            onBack = { currentScreen = null },
+                            onBack = {
+                                // 返回到详情页（如果有animeId）或首页
+                                val returnAnimeId = screen.animeId
+                                if (returnAnimeId != null) {
+                                    homeScreenState.loadAnimeDetails(returnAnimeId)
+                                    currentScreen = Screen.Detail(returnAnimeId)
+                                } else {
+                                    currentScreen = null
+                                }
+                            },
                             modifier = Modifier.fillMaxSize(),
                             anime = anime,
                             episodes = episodes,
                             onEpisodeClick = { episode ->
-                                // 换集时更新播放源
+                                // 换集时更新播放源，保留animeId用于返回
                                 if (isBangumiSource && anime != null) {
                                     historyRepo.add(
                                         PlayHistory(
@@ -287,7 +301,10 @@ fun App() {
                                             source = VideoSource.Bangumi(anime.id, episode.id),
                                         )
                                     )
-                                    currentScreen = Screen.Player(VideoSource.Bangumi(anime.id, episode.id))
+                                    currentScreen = Screen.Player(
+                                        source = VideoSource.Bangumi(anime.id, episode.id),
+                                        animeId = screen.animeId
+                                    )
                                 }
                             }
                         )
@@ -326,9 +343,8 @@ private fun MainTabContent(
 
     when (MainTab.entries[currentTab]) {
         MainTab.Home -> {
-            // 首页：热门番剧、URL输入和历史记录
+            // 首页：热门番剧
             HomeContent(
-                history = historyRepo.history,
                 homeScreenState = homeScreenState,
                 onPlaySource = onPlaySource,
                 onAnimeClick = { anime -> onNavigateToDetail(anime.id) },
