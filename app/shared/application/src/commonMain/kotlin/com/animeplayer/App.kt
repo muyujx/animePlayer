@@ -46,6 +46,7 @@ import com.animeplayer.ui.home.HomeScreenState
 import com.animeplayer.ui.home.MineScreen
 import com.animeplayer.ui.home.AnimeListScreen
 import com.animeplayer.ui.home.EpisodeListScreen
+import com.animeplayer.ui.home.AnimeDetailScreen
 import com.animeplayer.ui.home.rememberHomeScreenState
 import com.animeplayer.ui.player.PlayerScreen
 
@@ -147,6 +148,10 @@ fun App() {
                                 )
                                 currentScreen = Screen.Player(VideoSource.Bangumi(animeId, episodeId))
                             },
+                            onNavigateToDetail = { animeId ->
+                                homeScreenState.selectAnime(homeScreenState.trendingAnime.find { it.id == animeId }!!)
+                                currentScreen = Screen.Detail(animeId)
+                            },
                             modifier = Modifier.padding(padding),
                         )
                     }
@@ -196,12 +201,53 @@ fun App() {
                                 )
                                 currentScreen = Screen.Player(VideoSource.Bangumi(animeId, episodeId))
                             },
+                            onNavigateToDetail = { animeId ->
+                                homeScreenState.selectAnime(homeScreenState.trendingAnime.find { it.id == animeId }!!)
+                                currentScreen = Screen.Detail(animeId)
+                            },
                             modifier = Modifier.weight(1f),
                         )
                     }
                 }
             } else {
                 when (val screen = currentScreen) {
+                    is Screen.Detail -> {
+                        // 动漫详情页面 - 使用 selectedAnime 获取最新数据
+                        val anime = homeScreenState.selectedAnime
+                        if (anime != null) {
+                            AnimeDetailScreen(
+                                anime = anime,
+                                episodes = homeScreenState.episodes,
+                                isFavorite = homeScreenState.isFavorite,
+                                isLoading = homeScreenState.isLoading,
+                                errorMessage = homeScreenState.errorMessage,
+                                onEpisodeClick = { episode ->
+                                    historyRepo.add(
+                                        PlayHistory(
+                                            title = anime.titleCn ?: anime.title,
+                                            source = VideoSource.Bangumi(anime.id, episode.id),
+                                        )
+                                    )
+                                    currentScreen = Screen.Player(VideoSource.Bangumi(anime.id, episode.id))
+                                },
+                                onFavoriteClick = {
+                                    homeScreenState.toggleFavorite()
+                                },
+                                onBack = {
+                                    homeScreenState.clearSelection()
+                                    currentScreen = null
+                                },
+                                onHome = {
+                                    homeScreenState.clearSelection()
+                                    currentScreen = null
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            // 如果没有选中的动漫，返回首页
+                            currentScreen = null
+                        }
+                    }
                     is Screen.Player -> {
                         PlayerScreen(
                             source = screen.source,
@@ -225,6 +271,7 @@ fun App() {
  * @param homeScreenState 主页状态管理
  * @param onPlaySource 播放视频回调
  * @param onEpisodeClick 点击剧集回调
+ * @param onNavigateToDetail 导航到详情页回调
  * @param modifier 修饰符
  */
 @Composable
@@ -234,6 +281,7 @@ private fun MainTabContent(
     homeScreenState: HomeScreenState,
     onPlaySource: (VideoSource) -> Unit,
     onEpisodeClick: (String, String) -> Unit,
+    onNavigateToDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // 应用桌面端标题栏padding，避免内容被系统标题栏覆盖
@@ -246,6 +294,7 @@ private fun MainTabContent(
                 history = historyRepo.history,
                 homeScreenState = homeScreenState,
                 onPlaySource = onPlaySource,
+                onAnimeClick = { anime -> onNavigateToDetail(anime.id) },
                 modifier = contentModifier,
             )
         }

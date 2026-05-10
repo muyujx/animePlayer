@@ -102,8 +102,46 @@ class HomeScreenState(
      */
     fun selectAnime(anime: Anime) {
         selectedAnime = anime
-        loadEpisodes(anime.id)
+        loadAnimeDetails(anime.id)
         checkFavoriteStatus(anime.id)
+    }
+
+    /**
+     * 加载动漫详情和剧集列表
+     * @param animeId 动漫ID
+     */
+    private fun loadAnimeDetails(animeId: String) {
+        coroutineScope.launch {
+            isLoading = true
+            errorMessage = null
+            try {
+                // 保存原始的封面 URL
+                val originalCoverUrl = selectedAnime?.coverUrl
+
+                // 获取剧集列表
+                val episodeList = bangumiApiClient.getEpisodes(animeId)
+                episodes = episodeList
+
+                // 计算已放送集数（有名字的剧集数）
+                val airedEpisodes = episodeList.count { episode ->
+                    val title = episode.titleCn ?: episode.title
+                    title.isNotBlank()
+                }
+
+                // 获取动漫详情
+                val details = bangumiApiClient.getAnimeDetails(animeId)
+
+                // 更新已放送集数，保留原始封面 URL（如果 API 返回的为空）
+                selectedAnime = details.copy(
+                    airedEpisodes = airedEpisodes,
+                    coverUrl = details.coverUrl ?: originalCoverUrl
+                )
+            } catch (e: Exception) {
+                errorMessage = "加载动漫详情失败: ${e.message}"
+            } finally {
+                isLoading = false
+            }
+        }
     }
 
     /**
@@ -113,24 +151,6 @@ class HomeScreenState(
         selectedAnime = null
         episodes = emptyList()
         isFavorite = false
-    }
-
-    /**
-     * 加载剧集列表
-     * @param animeId 动漫ID
-     */
-    private fun loadEpisodes(animeId: String) {
-        coroutineScope.launch {
-            isLoading = true
-            errorMessage = null
-            try {
-                episodes = bangumiApiClient.getEpisodes(animeId)
-            } catch (e: Exception) {
-                errorMessage = "加载剧集列表失败: ${e.message}"
-            } finally {
-                isLoading = false
-            }
-        }
     }
 
     /**

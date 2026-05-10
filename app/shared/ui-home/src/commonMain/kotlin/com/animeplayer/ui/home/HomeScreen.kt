@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.animeplayer.filepicker.rememberVideoFilePicker
 import com.animeplayer.history.PlayHistory
 import com.animeplayer.source.VideoSource
+import com.animeplayer.bangumi.models.Anime
 
 /**
  * 主页标签页枚举
@@ -47,6 +48,7 @@ enum class HomeScreenTab(val title: String) {
  * @param homeScreenState 主页状态管理
  * @param onPlaySource 播放视频回调
  * @param onEpisodeClick 点击剧集回调
+ * @param onAnimeClick 点击番剧回调
  * @param modifier 修饰符
  */
 @Composable
@@ -55,6 +57,7 @@ fun HomeScreen(
     homeScreenState: HomeScreenState,
     onPlaySource: (VideoSource) -> Unit,
     onEpisodeClick: (String, String) -> Unit,
+    onAnimeClick: (Anime) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var currentTab by remember { mutableStateOf(HomeScreenTab.HOME) }
@@ -86,6 +89,7 @@ fun HomeScreen(
                     history = history,
                     homeScreenState = homeScreenState,
                     onPlaySource = onPlaySource,
+                    onAnimeClick = onAnimeClick,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -123,6 +127,7 @@ fun HomeScreen(
  * @param history 播放历史列表
  * @param homeScreenState 主页状态管理
  * @param onPlaySource 播放视频回调
+ * @param onAnimeClick 点击番剧回调
  * @param modifier 修饰符
  */
 @Composable
@@ -130,6 +135,7 @@ fun HomeContent(
     history: List<PlayHistory>,
     homeScreenState: HomeScreenState,
     onPlaySource: (VideoSource) -> Unit,
+    onAnimeClick: (Anime) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -145,9 +151,7 @@ fun HomeContent(
         )
         TrendingAnimeGrid(
             animeList = homeScreenState.trendingAnime,
-            onAnimeClick = { anime ->
-                // 点击番剧后的处理（暂不实现详情页）
-            },
+            onAnimeClick = onAnimeClick,
             isLoading = homeScreenState.isLoading,
             errorMessage = homeScreenState.errorMessage,
             modifier = Modifier.weight(1f)

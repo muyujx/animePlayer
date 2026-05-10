@@ -94,7 +94,7 @@ fun main() = application {
         state = initialWindowState,
         title = "AnimePlayer",
     ) {
-        window.minimumSize = Dimension(800, 600)
+        window.minimumSize = Dimension(320, 480)
 
         SideEffect {
             window.background = java.awt.Color.BLACK
