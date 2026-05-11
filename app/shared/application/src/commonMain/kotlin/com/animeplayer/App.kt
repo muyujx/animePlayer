@@ -23,6 +23,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,6 +50,9 @@ import com.animeplayer.ui.home.AnimeListScreen
 import com.animeplayer.ui.home.EpisodeListScreen
 import com.animeplayer.ui.home.AnimeDetailScreen
 import com.animeplayer.ui.home.rememberHomeScreenState
+import com.animeplayer.ui.player.FullscreenManager
+import com.animeplayer.ui.player.LocalFullscreenManager
+import com.animeplayer.ui.player.NoopFullscreenManager
 import com.animeplayer.ui.player.PlayerScreen
 
 /**
@@ -73,18 +77,23 @@ enum class MainTab(
 /**
  * 应用主入口组件
  * 实现自适应布局：窄屏使用底部导航栏，宽屏使用侧边导航栏
+ *
+ * @param fullscreenManager 全屏管理器实例，默认为 NoopFullscreenManager
  */
 @Composable
-fun App() {
+fun App(
+    fullscreenManager: FullscreenManager = NoopFullscreenManager()
+) {
     // 初始化平台特定配置
     initializePlatform()
 
     AnimePlayerTheme {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-        ) {
+        CompositionLocalProvider(LocalFullscreenManager provides fullscreenManager) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
             var currentTab by remember { mutableIntStateOf(0) }
             var currentScreen by remember { mutableStateOf<Screen?>(null) }
             val historyRepo = remember { PlayHistoryRepo() }
@@ -141,7 +150,7 @@ fun App() {
                                 )
                                 currentScreen = Screen.Player(source)
                             },
-                            onEpisodeClick = { animeId, episodeId ->
+                            onEpisodeClick = { animeId: String, episodeId: String ->
                                 historyRepo.add(
                                     PlayHistory(
                                         title = "Bangumi动漫",
@@ -150,7 +159,7 @@ fun App() {
                                 )
                                 currentScreen = Screen.Player(VideoSource.Bangumi(animeId, episodeId))
                             },
-                            onNavigateToDetail = { animeId ->
+                            onNavigateToDetail = { animeId: String ->
                                 homeScreenState.selectAnime(homeScreenState.trendingAnime.find { it.id == animeId }!!)
                                 currentScreen = Screen.Detail(animeId)
                             },
@@ -181,7 +190,7 @@ fun App() {
                             currentTab = currentTab,
                             historyRepo = historyRepo,
                             homeScreenState = homeScreenState,
-                            onPlaySource = { source ->
+                            onPlaySource = { source: VideoSource ->
                                 historyRepo.add(
                                     PlayHistory(
                                         title = when (source) {
@@ -195,7 +204,7 @@ fun App() {
                                 )
                                 currentScreen = Screen.Player(source)
                             },
-                            onEpisodeClick = { animeId, episodeId ->
+                            onEpisodeClick = { animeId: String, episodeId: String ->
                                 historyRepo.add(
                                     PlayHistory(
                                         title = "Bangumi动漫",
@@ -204,7 +213,7 @@ fun App() {
                                 )
                                 currentScreen = Screen.Player(VideoSource.Bangumi(animeId, episodeId))
                             },
-                            onNavigateToDetail = { animeId ->
+                            onNavigateToDetail = { animeId: String ->
                                 homeScreenState.selectAnime(homeScreenState.trendingAnime.find { it.id == animeId }!!)
                                 currentScreen = Screen.Detail(animeId)
                             },
@@ -316,6 +325,7 @@ fun App() {
             }
         }
     }
+    }
 }
 
 /**
@@ -331,7 +341,7 @@ fun App() {
  * @param modifier 修饰符
  */
 @Composable
-private fun MainTabContent(
+fun MainTabContent(
     currentTab: Int,
     historyRepo: PlayHistoryRepo,
     homeScreenState: HomeScreenState,

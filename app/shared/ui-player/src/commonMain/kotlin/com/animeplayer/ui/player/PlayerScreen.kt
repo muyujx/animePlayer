@@ -15,13 +15,18 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,7 +55,6 @@ import com.animeplayer.player.PlayerSurface
 import com.animeplayer.player.rememberPlayerController
 import com.animeplayer.source.VideoSource
 import com.animeplayer.util.formatDuration
-import com.animeplayer.utils.logging.Logger
 import kotlinx.coroutines.delay
 
 /**
@@ -87,7 +91,6 @@ fun PlayerScreen(
                 controller.setMedia(source.uri)
             }
             is VideoSource.Bangumi -> {
-                Logger.debug("PlayerScreen", "Bangumi源: animeName=${source.animeName}, episodeSort=${source.episodeSort}")
                 localError = "正在获取播放地址..."
 
                 try {
@@ -96,7 +99,6 @@ fun PlayerScreen(
                         webSourceManager.setCurrentSourceByName(name)
                     }
                     val currentSourceName = webSourceManager.getCurrentSource().name
-                    Logger.debug("PlayerScreen", "使用数据源: $currentSourceName")
                     localError = "正在从${currentSourceName}获取播放地址..."
 
                     val playInfo = source.animeName?.let { animeName ->
@@ -107,20 +109,16 @@ fun PlayerScreen(
                     }
 
                     if (playInfo != null) {
-                        Logger.debug("PlayerScreen", "获取到视频URL: ${playInfo.videoUrl}")
                         localError = null
                         controller.setMedia(playInfo.videoUrl)
                     } else {
-                        Logger.debug("PlayerScreen", "未找到播放地址, 数据源=$currentSourceName, animeName=${source.animeName}")
                         localError = "未找到该集的播放地址"
                     }
                 } catch (e: Exception) {
-                    Logger.debug("PlayerScreen", "获取播放地址失败: ${e.message}")
                     localError = "获取播放地址失败: ${e.message}"
                 }
             }
             is VideoSource.Web -> {
-                Logger.debug("PlayerScreen", "Web源: animeName=${source.animeName}, episodeSort=${source.episodeSort}")
                 localError = "正在获取播放地址..."
 
                 try {
@@ -137,15 +135,12 @@ fun PlayerScreen(
                     )
 
                     if (playInfo != null) {
-                        Logger.debug("PlayerScreen", "获取到视频URL: ${playInfo.videoUrl}")
                         localError = null
                         controller.setMedia(playInfo.videoUrl)
                     } else {
-                        Logger.debug("PlayerScreen", "未找到播放地址, 数据源=$currentSourceName, animeName=${source.animeName}")
                         localError = "未找到该集的播放地址"
                     }
                 } catch (e: Exception) {
-                    Logger.debug("PlayerScreen", "获取播放地址失败: ${e.message}")
                     localError = "获取播放地址失败: ${e.message}"
                 }
             }
@@ -159,7 +154,7 @@ fun PlayerScreen(
         }
     }
 
-    // 获取当前剧集ID和名称
+    // 获取当前剧集信息
     val currentEpisodeId = when (source) {
         is VideoSource.Bangumi -> source.episodeId
         else -> ""
@@ -175,9 +170,8 @@ fun PlayerScreen(
         is VideoSource.Web -> source.animeName
         else -> null
     }
-    Logger.debug("PlayerScreen", "当前剧集: id=$currentEpisodeId, name=$currentEpisodeName")
 
-    // 判断是否有错误（本地错误或播放器错误）
+    // 判断是否有错误
     val hasError = localError != null || state.error != null
 
     // 当有错误时，自动隐藏控制栏的定时器不应生效
@@ -188,18 +182,75 @@ fun PlayerScreen(
         }
     }
 
-    // 有错误时强制显示顶部栏（返回按钮）和底部栏
-    val topBarVisible = controlsVisible || hasError
-    val bottomBarVisible = controlsVisible || hasError
+    // 有错误时强制显示控制UI
+    val overlayVisible = controlsVisible || hasError
+
+    // 计算上一集/下一集
+    val airedEpisodes = anime?.airedEpisodes
+    val filteredEpisodes = if (airedEpisodes != null && airedEpisodes > 0) {
+        episodes.filter { it.sort <= airedEpisodes }.sortedBy { it.sort }
+    } else {
+        episodes.sortedBy { it.sort }
+    }
+    val currentSort = filteredEpisodes.find { it.id == currentEpisodeId }?.sort
+    val prevEpisode = currentSort?.let { sort -> filteredEpisodes.lastOrNull { it.sort < sort } }
+    val nextEpisode = currentSort?.let { sort -> filteredEpisodes.firstOrNull { it.sort > sort } }
+
+    // 全屏管理
+    val fullscreenManager = LocalFullscreenManager.current
+    var isFullscreen by remember { mutableStateOf(false) }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
     ) {
+        val containerMaxHeight = maxHeight
         val isWideScreen = maxWidth > 800.dp
 
-        if (isWideScreen) {
+        // 全屏模式：只显示播放器，占满整个屏幕
+        if (isFullscreen) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                PlayerVideoContent(
+                    source = source,
+                    controller = controller,
+                    state = state,
+                    localError = localError,
+                    controlsVisible = controlsVisible,
+                    onControlsVisibleChange = { controlsVisible = it }
+                )
+                PlayerOverlayTopBar(
+                    title = currentEpisodeName ?: "",
+                    onBack = {
+                        isFullscreen = false
+                        fullscreenManager.exitFullscreen()
+                    },
+                    visible = overlayVisible,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+                PlayerOverlayBottomBar(
+                    state = state,
+                    visible = overlayVisible,
+                    onPlayPause = {
+                        if (state.isPlaying) controller.pause() else controller.play()
+                    },
+                    onSeek = { fraction ->
+                        controller.seekTo((fraction * state.duration).toLong())
+                    },
+                    onPrevEpisode = prevEpisode?.let { ep -> { onEpisodeClick(ep) } },
+                    onNextEpisode = nextEpisode?.let { ep -> { onEpisodeClick(ep) } },
+                    hasPrev = prevEpisode != null,
+                    hasNext = nextEpisode != null,
+                    isFullscreen = true,
+                    onFullscreenToggle = {
+                        isFullscreen = false
+                        fullscreenManager.exitFullscreen()
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
+        } else if (isWideScreen) {
+            // PC端：左右分栏，播放器占更大比例
             Row(modifier = Modifier.fillMaxSize()) {
                 // 左侧：播放器区域
                 Column(
@@ -208,18 +259,11 @@ fun PlayerScreen(
                         .fillMaxSize()
                         .background(Color.Black)
                 ) {
-                    // 顶部：返回按钮 + 集数名称（有错误时始终显示）
-                    PlayerTopBar(
-                        title = currentEpisodeName ?: "",
-                        onBack = onBack,
-                        visible = topBarVisible
-                    )
-
-                    // 中间：播放器（垂直居中）
+                    // 播放器 + 控制UI叠加（使用fillMaxSize让播放器更大）
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
+                            .fillMaxSize()
+                            .background(Color.Black),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
@@ -227,31 +271,45 @@ fun PlayerScreen(
                                 .fillMaxWidth()
                                 .aspectRatio(16f / 9f)
                         ) {
-                            PlayerContent(
+                            PlayerVideoContent(
                                 source = source,
                                 controller = controller,
                                 state = state,
-                                controlsVisible = controlsVisible,
                                 localError = localError,
+                                controlsVisible = controlsVisible,
                                 onControlsVisibleChange = { controlsVisible = it }
+                            )
+                            PlayerOverlayTopBar(
+                                title = currentEpisodeName ?: "",
+                                onBack = onBack,
+                                visible = overlayVisible,
+                                modifier = Modifier.align(Alignment.TopCenter)
+                            )
+                            PlayerOverlayBottomBar(
+                                state = state,
+                                visible = overlayVisible,
+                                onPlayPause = {
+                                    if (state.isPlaying) controller.pause() else controller.play()
+                                },
+                                onSeek = { fraction ->
+                                    controller.seekTo((fraction * state.duration).toLong())
+                                },
+                                onPrevEpisode = prevEpisode?.let { ep -> { onEpisodeClick(ep) } },
+                                onNextEpisode = nextEpisode?.let { ep -> { onEpisodeClick(ep) } },
+                                hasPrev = prevEpisode != null,
+                                hasNext = nextEpisode != null,
+                                isFullscreen = false,
+                                onFullscreenToggle = {
+                                    isFullscreen = true
+                                    fullscreenManager.enterFullscreen()
+                                },
+                                modifier = Modifier.align(Alignment.BottomCenter)
                             )
                         }
                     }
-
-                    // 底部：播放控制按钮（有错误时始终显示）
-                    PlayerBottomBar(
-                        state = state,
-                        visible = bottomBarVisible,
-                        onPlayPause = {
-                            if (state.isPlaying) controller.pause() else controller.play()
-                        },
-                        onSeek = { fraction ->
-                            controller.seekTo((fraction * state.duration).toLong())
-                        }
-                    )
                 }
 
-                // 右侧：番剧信息面板（仅 Bangumi 源显示）
+                // 右侧：番剧信息面板
                 if (source is VideoSource.Bangumi && anime != null) {
                     BangumiInfoPanel(
                         anime = anime,
@@ -266,50 +324,62 @@ fun PlayerScreen(
                 }
             }
         } else {
-            // 移动端：上下分栏
-            Column(modifier = Modifier.fillMaxSize()) {
-                // 顶部：返回按钮 + 集数名称（有错误时始终显示）
-                PlayerTopBar(
-                    title = currentEpisodeName ?: "",
-                    onBack = onBack,
-                    visible = topBarVisible
-                )
-
-                // 播放器
+            // 移动端：播放器居中显示，下方番剧信息
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+            ) {
+                // 播放器区域
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color.Black)
+                        .background(Color.Black),
+                    contentAlignment = Alignment.Center
                 ) {
+                    // 视频内容
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(16f / 9f)
                     ) {
-                        PlayerContent(
+                        PlayerVideoContent(
                             source = source,
                             controller = controller,
                             state = state,
-                            controlsVisible = controlsVisible,
                             localError = localError,
+                            controlsVisible = controlsVisible,
                             onControlsVisibleChange = { controlsVisible = it }
                         )
                     }
+                    // 顶部标题栏在最顶部
+                    PlayerOverlayTopBar(
+                        title = currentEpisodeName ?: "",
+                        onBack = onBack,
+                        visible = overlayVisible,
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    )
                 }
-
-                // 底部：播放控制按钮（有错误时始终显示）
-                PlayerBottomBar(
+                // 底部控制栏在视频下方，不重叠
+                PlayerBottomControlBar(
                     state = state,
-                    visible = bottomBarVisible,
                     onPlayPause = {
                         if (state.isPlaying) controller.pause() else controller.play()
                     },
                     onSeek = { fraction ->
                         controller.seekTo((fraction * state.duration).toLong())
+                    },
+                    onPrevEpisode = prevEpisode?.let { ep -> { onEpisodeClick(ep) } },
+                    onNextEpisode = nextEpisode?.let { ep -> { onEpisodeClick(ep) } },
+                    hasPrev = prevEpisode != null,
+                    hasNext = nextEpisode != null,
+                    onFullscreenToggle = {
+                        isFullscreen = true
+                        fullscreenManager.enterFullscreen()
                     }
                 )
 
-                // 下方：番剧信息面板（仅 Bangumi 源显示）
+                // 下方：番剧信息面板
                 if (source is VideoSource.Bangumi && anime != null) {
                     BangumiInfoPanel(
                         anime = anime,
@@ -324,19 +394,18 @@ fun PlayerScreen(
             }
         }
     }
-
 }
 
 /**
- * 播放器内容组件（仅视频画面）
+ * 播放器视频内容（视频画面 + 加载/错误状态）
  */
 @Composable
-private fun PlayerContent(
+private fun PlayerVideoContent(
     source: VideoSource,
     controller: com.animeplayer.player.PlayerController,
     state: com.animeplayer.player.PlayerState,
-    controlsVisible: Boolean,
     localError: String?,
+    controlsVisible: Boolean,
     onControlsVisibleChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -347,7 +416,7 @@ private fun PlayerContent(
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        // 只有在没有错误时才渲染播放器表面
+        // 视频画面
         if (errorMessage == null) {
             PlayerSurface(
                 controller = controller,
@@ -368,7 +437,9 @@ private fun PlayerContent(
         // 错误信息
         errorMessage?.let { error ->
             Box(
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable { onControlsVisibleChange(!controlsVisible) },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -382,10 +453,10 @@ private fun PlayerContent(
 }
 
 /**
- * 顶部栏：返回按钮 + 集数名称
+ * 顶部叠加栏：返回按钮 + 集数名称
  */
 @Composable
-private fun PlayerTopBar(
+private fun PlayerOverlayTopBar(
     title: String,
     onBack: () -> Unit,
     visible: Boolean,
@@ -426,14 +497,20 @@ private fun PlayerTopBar(
 }
 
 /**
- * 底部栏：进度条 + 播放控制按钮
+ * 底部叠加栏：进度条 + 播放/暂停 + 上一集/下一集 + 全屏
  */
 @Composable
-private fun PlayerBottomBar(
+private fun PlayerOverlayBottomBar(
     state: com.animeplayer.player.PlayerState,
     visible: Boolean,
     onPlayPause: () -> Unit,
     onSeek: (Float) -> Unit,
+    onPrevEpisode: (() -> Unit)?,
+    onNextEpisode: (() -> Unit)?,
+    hasPrev: Boolean,
+    hasNext: Boolean,
+    isFullscreen: Boolean,
+    onFullscreenToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     AnimatedVisibility(
@@ -446,7 +523,7 @@ private fun PlayerBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color(0xAA000000))
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
             // 进度条
             if (state.duration > 0) {
@@ -463,30 +540,180 @@ private fun PlayerBottomBar(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
-            // 控制按钮和时间
+            // 控制按钮行
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                // 左侧：上一集 + 播放/暂停 + 下一集
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // 上一集
+                    IconButton(
+                        onClick = { onPrevEpisode?.invoke() },
+                        enabled = hasPrev
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SkipPrevious,
+                            contentDescription = "上一集",
+                            tint = if (hasPrev) Color.White else Color.Gray,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+
+                    // 播放/暂停
                     IconButton(onClick = onPlayPause) {
                         Icon(
                             imageVector = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = if (state.isPlaying) "暂停" else "播放",
-                            tint = Color.White
+                            tint = Color.White,
+                            modifier = Modifier.size(36.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        "${formatDuration(state.currentPosition)} / ${formatDuration(state.duration)}",
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodySmall
+
+                    // 下一集
+                    IconButton(
+                        onClick = { onNextEpisode?.invoke() },
+                        enabled = hasNext
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SkipNext,
+                            contentDescription = "下一集",
+                            tint = if (hasNext) Color.White else Color.Gray,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
+
+                // 中间：时间
+                Text(
+                    "${formatDuration(state.currentPosition)} / ${formatDuration(state.duration)}",
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                // 右侧：缓冲提示 + 全屏按钮
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (state.isBuffering) {
+                        Text("缓冲中...", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    IconButton(onClick = onFullscreenToggle) {
+                        Icon(
+                            imageVector = Icons.Default.Fullscreen,
+                            contentDescription = if (isFullscreen) "退出全屏" else "全屏",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 底部控制栏（竖屏模式，不叠加在视频上）
+ * 显示在视频下方，包含进度条、播放/暂停、上一集/下一集、全屏按钮
+ */
+@Composable
+private fun PlayerBottomControlBar(
+    state: com.animeplayer.player.PlayerState,
+    onPlayPause: () -> Unit,
+    onSeek: (Float) -> Unit,
+    onPrevEpisode: (() -> Unit)?,
+    onNextEpisode: (() -> Unit)?,
+    hasPrev: Boolean,
+    hasNext: Boolean,
+    onFullscreenToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Color.Black)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        // 进度条
+        if (state.duration > 0) {
+            Slider(
+                value = if (state.duration > 0) state.currentPosition.toFloat() / state.duration.toFloat() else 0f,
+                onValueChange = onSeek,
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        // 控制按钮行
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            // 左侧：上一集 + 播放/暂停 + 下一集
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // 上一集
+                IconButton(
+                    onClick = { onPrevEpisode?.invoke() },
+                    enabled = hasPrev
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SkipPrevious,
+                        contentDescription = "上一集",
+                        tint = if (hasPrev) Color.White else Color.Gray,
+                        modifier = Modifier.size(28.dp)
                     )
                 }
 
+                // 播放/暂停
+                IconButton(onClick = onPlayPause) {
+                    Icon(
+                        imageVector = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (state.isPlaying) "暂停" else "播放",
+                        tint = Color.White,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+
+                // 下一集
+                IconButton(
+                    onClick = { onNextEpisode?.invoke() },
+                    enabled = hasNext
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SkipNext,
+                        contentDescription = "下一集",
+                        tint = if (hasNext) Color.White else Color.Gray,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
+
+            // 中间：时间
+            Text(
+                "${formatDuration(state.currentPosition)} / ${formatDuration(state.duration)}",
+                color = Color.White,
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            // 右侧：缓冲提示 + 全屏按钮
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 if (state.isBuffering) {
                     Text("缓冲中...", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                IconButton(onClick = onFullscreenToggle) {
+                    Icon(
+                        imageVector = Icons.Default.Fullscreen,
+                        contentDescription = "全屏",
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp)
+                    )
                 }
             }
         }

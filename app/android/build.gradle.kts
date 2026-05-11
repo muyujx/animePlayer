@@ -25,6 +25,7 @@ android {
 dependencies {
     implementation(project(":app:shared:application"))
     implementation(project(":app:shared:datasource-bangumi"))
+    implementation(project(":app:shared:ui-player"))
     implementation(project(":utils:logging"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

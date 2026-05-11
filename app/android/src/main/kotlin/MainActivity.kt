@@ -17,9 +17,12 @@ class MainActivity : ComponentActivity() {
         // 设置 WebView 视频提取器工厂
         WebMediaSourceManager.webViewVideoExtractorFactory = AndroidWebViewVideoExtractorFactory()
         
+        // 创建全屏管理器
+        val fullscreenManager = AndroidFullscreenManager(this)
+        
         enableEdgeToEdge()
         setContent {
-            App()
+            App(fullscreenManager = fullscreenManager)
         }
     }
 }

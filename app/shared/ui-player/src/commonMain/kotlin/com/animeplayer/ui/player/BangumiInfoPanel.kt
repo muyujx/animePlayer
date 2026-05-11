@@ -86,8 +86,14 @@ fun BangumiInfoPanel(
                 )
             }
 
-            // 剧集列表
-            items(episodes.sortedBy { it.sort }) { episode ->
+            // 剧集列表（只显示已放送的集数）
+            val airedCount = anime.airedEpisodes
+            val filteredEpisodes = if (airedCount != null && airedCount > 0) {
+                episodes.filter { it.sort <= airedCount }.sortedBy { it.sort }
+            } else {
+                episodes.sortedBy { it.sort }
+            }
+            items(filteredEpisodes) { episode ->
                 EpisodeItem(
                     episode = episode,
                     isCurrentEpisode = episode.id == currentEpisodeId,
