@@ -36,7 +36,7 @@ private class CefReflectVideoExtractor(private val cacheDir: File) : WebViewVide
         val renderingDefault by lazy { cefRenderingCls.getField("DEFAULT").get(null) }
     }
 
-    override suspend fun extractVideoUrl(pageUrl: String, videoUrlPattern: String, timeoutMillis: Long): String? = withContext(Dispatchers.IO) {
+    override suspend fun extractVideoUrl(pageUrl: String, videoUrlPattern: String, timeoutMillis: Long, nestedUrlPattern: Regex?): String? = withContext(Dispatchers.IO) {
         try { AniCefApp.initialize(cacheDir) } catch (e: Exception) { return@withContext null }
         val client = AniCefApp.createClient() ?: return@withContext null
         val regex = Regex(videoUrlPattern)
@@ -121,6 +121,6 @@ private class CefReflectVideoExtractor(private val cacheDir: File) : WebViewVide
 }
 
 private class NoopVideoExtractor : WebViewVideoExtractor {
-    override suspend fun extractVideoUrl(pageUrl: String, videoUrlPattern: String, timeoutMillis: Long): String? = null
+    override suspend fun extractVideoUrl(pageUrl: String, videoUrlPattern: String, timeoutMillis: Long, nestedUrlPattern: Regex?): String? = null
     override suspend fun loadPageContent(pageUrl: String, timeoutMillis: Long): String? = null
 }

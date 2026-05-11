@@ -13,6 +13,7 @@ compose-material = "1.7.3"
 vlcj = "4.8.2"
 coroutines = "1.10.2"
 jna = "5.13.0"
+jsoup = "1.18.1"
 coil = "3.1.0"
 
 [libraries]
@@ -51,6 +52,9 @@ vlcj = { group = "uk.co.caprica", name = "vlcj", version.ref = "vlcj" }
 jna = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
 jna-platform = { group = "net.java.dev.jna", name = "jna-platform", version.ref = "jna" }
 
+# HTML Parsing
+jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
+
 # Coil
 coil = { group = "io.coil-kt.coil3", name = "coil", version.ref = "coil" }
 coil-core = { group = "io.coil-kt.coil3", name = "coil-core", version.ref = "coil" }
@@ -68,6 +72,7 @@ kotlin-compose-compiler-gradle-plugin = { module = "org.jetbrains.kotlin:compose
 [plugins]
 # 版本由 buildSrc 提供
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm" }
 jetbrains-compose = { id = "org.jetbrains.compose" }
 kotlin-plugin-compose = { id = "org.jetbrains.kotlin.plugin.compose" }
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library" }

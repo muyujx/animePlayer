@@ -14,6 +14,7 @@ package com.animeplayer.datasource.web
  * @param episodeSelector 剧集链接CSS选择器（相对于episodeListSelector）
  * @param matchEpisodeSortRegex 匹配剧集序号的正则表达式，使用命名分组(?<ep>...)
  * @param matchVideoUrlRegex 匹配视频URL的正则表达式
+ * @param matchNestedUrlRegex 匹配嵌套页面URL的正则表达式，匹配到的URL会继续加载而非直接作为视频URL
  * @param defaultHeaders 默认请求头
  */
 data class WebMediaSourceConfig(
@@ -26,6 +27,8 @@ data class WebMediaSourceConfig(
     val episodeSelector: String = "a",
     val matchEpisodeSortRegex: String = """第\s*(?<ep>.+)\s*[话集]""",
     val matchVideoUrlRegex: String = """(^https?://[^\s]+\.(mp4|m3u8|flv|mkv))""",
+    /** 匹配嵌套页面URL的正则表达式，匹配到的URL会继续加载而非直接作为视频URL */
+    val matchNestedUrlRegex: String? = null,
     val defaultHeaders: Map<String, String> = mapOf(
         "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     ),

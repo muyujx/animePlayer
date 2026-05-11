@@ -2,9 +2,6 @@ package com.animeplayer.datasource.web
 
 import com.animeplayer.utils.logging.Logger
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.serialization.kotlinx.json.json
-import kotlinx.serialization.json.Json
 
 /**
  * 网页视频源管理器
@@ -19,7 +16,6 @@ class WebMediaSourceManager(
         var webViewVideoExtractorFactory: WebViewVideoExtractorFactory? = null
 
         fun createDefaultHttpClient(): HttpClient = HttpClient {
-            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
             followRedirects = true
         }
     }

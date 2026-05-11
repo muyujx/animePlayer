@@ -12,7 +12,8 @@ interface WebViewVideoExtractor {
     suspend fun extractVideoUrl(
         pageUrl: String,
         videoUrlPattern: String = """\.(m3u8|mp4|flv|mkv)""",
-        timeoutMillis: Long = 30000
+        timeoutMillis: Long = 30000,
+        nestedUrlPattern: Regex? = null
     ): String?
 
     /**
