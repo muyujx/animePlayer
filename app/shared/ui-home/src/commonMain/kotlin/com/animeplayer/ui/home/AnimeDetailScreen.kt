@@ -277,20 +277,26 @@ private fun AnimeDetailHeader(
                     .padding(horizontal = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // 标题
+                // 标题：优先中文标题，为空则用原标题，都为空显示占位文本
+                val displayTitle = anime.titleCn?.takeIf { it.isNotBlank() }
+                    ?: anime.title.takeIf { it.isNotBlank() }
+                    ?: "未知标题"
+                // 副标题：中文标题有效且与原标题不同时，显示原标题作为副标题
+                val showSubtitle = anime.titleCn?.isNotBlank() == true
+                    && anime.title.isNotBlank()
+                    && anime.title != anime.titleCn
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = anime.titleCn ?: anime.title,
+                        text = displayTitle,
                         style = MaterialTheme.typography.titleLarge,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    // 原标题（如果有中文标题）
-                    if (anime.titleCn != null && anime.title != anime.titleCn) {
+                    if (showSubtitle) {
                         Text(
                             text = anime.title,
                             style = MaterialTheme.typography.bodyMedium,
@@ -596,12 +602,14 @@ private fun EpisodeGrid(
     FlowRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = 2
     ) {
         validEpisodes.forEach { episode ->
             EpisodeChip(
                 episode = episode,
-                onClick = { onEpisodeClick(episode) }
+                onClick = { onEpisodeClick(episode) },
+                modifier = Modifier.weight(1f)
             )
         }
     }

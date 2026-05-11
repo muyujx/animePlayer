@@ -24,12 +24,22 @@ private data class BangumiSubject(
     val name: String,
     val name_cn: String? = null,
     val image: String? = null,
+    val images: BangumiImages? = null,
     val rating: Rating? = null,
     val summary: String? = null,
     val date: String? = null,
     val tags: List<BangumiTag> = emptyList(),
     val total_episodes: Int? = null,
     val air_date: String? = null
+)
+
+@Serializable
+private data class BangumiImages(
+    val large: String? = null,
+    val common: String? = null,
+    val medium: String? = null,
+    val small: String? = null,
+    val grid: String? = null
 )
 
 @Serializable
@@ -388,11 +398,23 @@ class BangumiApiClient(
         characters: List<AnimeCharacter> = emptyList(),
         airedEpisodes: Int = 0
     ): Anime {
+        // 优先使用 images 对象中的图片，其次使用 image 字段
+        val coverUrl = subject.images?.large
+            ?: subject.images?.common
+            ?: subject.images?.medium
+            ?: subject.image?.let { image ->
+                when {
+                    image.startsWith("http") -> image
+                    image.startsWith("//") -> "https:$image"
+                    image.startsWith("/") -> "https://lain.bgm.tv$image"
+                    else -> "https://lain.bgm.tv/$image"
+                }
+            }
         return Anime(
             id = subject.id.toString(),
             title = subject.name,
             titleCn = subject.name_cn,
-            coverUrl = subject.image,
+            coverUrl = coverUrl,
             rating = subject.rating?.score,
             ratingCount = subject.rating?.total,
             summary = subject.summary,

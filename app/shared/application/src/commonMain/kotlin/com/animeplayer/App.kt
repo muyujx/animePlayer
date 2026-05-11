@@ -9,11 +9,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.animeplayer.bangumi.BangumiApiClient
+import com.animeplayer.bangumi.models.Anime
 import com.animeplayer.favorite.FavoriteRepository
 import com.animeplayer.favorite.storage.createFileStorage
 import com.animeplayer.history.PlayHistory
@@ -49,6 +50,7 @@ import com.animeplayer.ui.home.MineScreen
 import com.animeplayer.ui.home.AnimeListScreen
 import com.animeplayer.ui.home.EpisodeListScreen
 import com.animeplayer.ui.home.AnimeDetailScreen
+import com.animeplayer.ui.home.RankListScreen
 import com.animeplayer.ui.home.rememberHomeScreenState
 import com.animeplayer.ui.player.FullscreenManager
 import com.animeplayer.ui.player.LocalFullscreenManager
@@ -57,7 +59,7 @@ import com.animeplayer.ui.player.PlayerScreen
 
 /**
  * 主要标签页枚举
- * 定义四个主要功能页面：首页、推荐、收藏、我的
+ * 定义四个主要功能页面：首页、排行、收藏、我的
  */
 enum class MainTab(
     val title: String,
@@ -66,12 +68,12 @@ enum class MainTab(
 ) {
     /** 首页：URL输入和历史记录 */
     Home("首页", Icons.Filled.Home, Icons.Outlined.Home),
-    /** 推荐：热门动漫列表 */
-    Recommend("推荐", Icons.Filled.ThumbUp, Icons.Outlined.ThumbUp),
+    /** 排行：动漫排行榜 */
+    Rank("排行", Icons.Filled.Star, Icons.Outlined.StarBorder),
     /** 收藏：用户收藏的动漫 */
-    Favorite("收藏", Icons.Filled.Favorite, Icons.Outlined.Favorite),
+    Favorite("收藏", Icons.Filled.Favorite, Icons.Outlined.FavoriteBorder),
     /** 我的：个人中心 */
-    Mine("我的", Icons.Filled.Person, Icons.Outlined.Person),
+    Mine("我的", Icons.Filled.Person, Icons.Outlined.PersonOutline),
 }
 
 /**
@@ -116,17 +118,19 @@ fun App(
                         bottomBar = {
                             NavigationBar {
                                 MainTab.entries.forEachIndexed { index, tab ->
-                                    NavigationBarItem(
-                                        icon = {
-                                            Icon(
-                                                if (currentTab == index) tab.selectedIcon else tab.unselectedIcon,
-                                                contentDescription = tab.title,
-                                            )
-                                        },
-                                        label = { Text(tab.title) },
-                                        selected = currentTab == index,
-                                        onClick = { currentTab = index },
-                                    )
+                                NavigationBarItem(
+                                    icon = {
+                                        Icon(
+                                            if (currentTab == index) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = tab.title,
+                                            tint = if (currentTab == index) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    },
+                                    label = { Text(tab.title) },
+                                    selected = currentTab == index,
+                                    onClick = { currentTab = index },
+                                )
                                 }
                             }
                         },
@@ -160,7 +164,7 @@ fun App(
                                 currentScreen = Screen.Player(VideoSource.Bangumi(animeId, episodeId))
                             },
                             onNavigateToDetail = { animeId: String ->
-                                homeScreenState.selectAnime(homeScreenState.trendingAnime.find { it.id == animeId }!!)
+                                homeScreenState.loadAnimeDetails(animeId)
                                 currentScreen = Screen.Detail(animeId)
                             },
                             modifier = Modifier.padding(padding),
@@ -180,6 +184,8 @@ fun App(
                                         Icon(
                                             if (currentTab == index) tab.selectedIcon else tab.unselectedIcon,
                                             contentDescription = tab.title,
+                                            tint = if (currentTab == index) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     },
                                     label = { Text(tab.title) },
@@ -214,7 +220,7 @@ fun App(
                                 currentScreen = Screen.Player(VideoSource.Bangumi(animeId, episodeId))
                             },
                             onNavigateToDetail = { animeId: String ->
-                                homeScreenState.selectAnime(homeScreenState.trendingAnime.find { it.id == animeId }!!)
+                                homeScreenState.loadAnimeDetails(animeId)
                                 currentScreen = Screen.Detail(animeId)
                             },
                             modifier = Modifier.weight(1f),
@@ -226,43 +232,43 @@ fun App(
                     is Screen.Detail -> {
                         // 动漫详情页面 - 使用 selectedAnime 获取最新数据
                         val anime = homeScreenState.selectedAnime
-                        if (anime != null) {
-                            AnimeDetailScreen(
-                                anime = anime,
-                                episodes = homeScreenState.episodes,
-                                isFavorite = homeScreenState.isFavorite,
-                                isLoading = homeScreenState.isLoading,
-                                errorMessage = homeScreenState.errorMessage,
-                                onEpisodeClick = { episode ->
-                                    val animeName = anime.titleCn ?: anime.title
-                                    historyRepo.add(
-                                        PlayHistory(
-                                            title = animeName,
-                                            source = VideoSource.Bangumi(anime.id, episode.id, animeName = animeName),
-                                        )
+                        // 即使 anime 为 null 也显示详情页面（显示加载状态）
+                        AnimeDetailScreen(
+                            anime = anime ?: Anime(
+                                id = screen.animeId,
+                                title = "加载中...",
+                                titleCn = null
+                            ),
+                            episodes = homeScreenState.episodes,
+                            isFavorite = homeScreenState.isFavorite,
+                            isLoading = homeScreenState.isLoading || anime == null,
+                            errorMessage = homeScreenState.errorMessage,
+                            onEpisodeClick = { episode ->
+                                val animeName = anime?.titleCn ?: anime?.title ?: ""
+                                historyRepo.add(
+                                    PlayHistory(
+                                        title = animeName,
+                                        source = VideoSource.Bangumi(screen.animeId, episode.id, animeName = animeName),
                                     )
-                                    currentScreen = Screen.Player(
-                                        source = VideoSource.Bangumi(anime.id, episode.id, animeName = animeName),
-                                        animeId = anime.id
-                                    )
-                                },
-                                onFavoriteClick = {
-                                    homeScreenState.toggleFavorite()
-                                },
-                                onBack = {
-                                    homeScreenState.clearSelection()
-                                    currentScreen = null
-                                },
-                                onHome = {
-                                    homeScreenState.clearSelection()
-                                    currentScreen = null
-                                },
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            // 如果没有选中的动漫，返回首页
-                            currentScreen = null
-                        }
+                                )
+                                currentScreen = Screen.Player(
+                                    source = VideoSource.Bangumi(screen.animeId, episode.id, animeName = animeName),
+                                    animeId = screen.animeId
+                                )
+                            },
+                            onFavoriteClick = {
+                                homeScreenState.toggleFavorite()
+                            },
+                            onBack = {
+                                homeScreenState.clearSelection()
+                                currentScreen = null
+                            },
+                            onHome = {
+                                homeScreenState.clearSelection()
+                                currentScreen = null
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                     is Screen.Player -> {
                         // 获取番剧信息（仅 Bangumi 源）
@@ -363,41 +369,23 @@ fun MainTabContent(
                 modifier = contentModifier,
             )
         }
-        MainTab.Recommend -> {
-            // 推荐：热门动漫列表
-            if (homeScreenState.selectedAnime != null) {
-                // 显示剧集列表
-                EpisodeListScreen(
-                    anime = homeScreenState.selectedAnime!!,
-                    episodes = homeScreenState.episodes,
-                    isFavorite = homeScreenState.isFavorite,
-                    onEpisodeClick = { episode ->
-                        homeScreenState.selectedAnime?.let { anime ->
-                            onEpisodeClick(anime.id, episode.id)
-                        }
-                    },
-                    onFavoriteClick = {
-                        homeScreenState.toggleFavorite()
-                    },
-                    modifier = contentModifier,
-                )
-            } else {
-                // 显示热门动漫列表
-                AnimeListScreen(
-                    animeList = homeScreenState.trendingAnime,
-                    onAnimeClick = { anime ->
-                        homeScreenState.selectAnime(anime)
-                    },
-                    modifier = contentModifier,
-                )
-            }
+        MainTab.Rank -> {
+            // 排行：动漫排行榜
+            RankListScreen(
+                onAnimeClick = { animeId, coverUrl ->
+                    homeScreenState.loadAnimeDetails(animeId, coverUrl)
+                    onNavigateToDetail(animeId)
+                },
+                modifier = contentModifier,
+            )
         }
         MainTab.Favorite -> {
             // 收藏：收藏列表
             FavoriteListScreen(
                 favorites = homeScreenState.favorites,
                 onAnimeClick = { anime ->
-                    homeScreenState.selectAnime(anime)
+                    homeScreenState.loadAnimeDetails(anime.id, anime.coverUrl)
+                    onNavigateToDetail(anime.id)
                 },
                 onRemoveFavorite = { animeId ->
                     homeScreenState.removeFavorite(animeId)

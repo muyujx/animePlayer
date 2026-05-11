@@ -25,6 +25,8 @@ kotlin {
             implementation(project(":app:shared:datasource-bangumi"))
             implementation(project(":app:shared:favorite"))
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.ktor.client.core)
+            implementation(libs.jsoup)
         }
     }
 }

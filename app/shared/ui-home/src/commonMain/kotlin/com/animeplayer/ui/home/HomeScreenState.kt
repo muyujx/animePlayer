@@ -102,21 +102,22 @@ class HomeScreenState(
      */
     fun selectAnime(anime: Anime) {
         selectedAnime = anime
-        loadAnimeDetails(anime.id)
+        loadAnimeDetails(anime.id, anime.coverUrl)
         checkFavoriteStatus(anime.id)
     }
 
     /**
      * 加载动漫详情和剧集列表
      * @param animeId 动漫ID
+     * @param coverUrl 可选的封面URL（从排行页面点击时传递）
      */
-    fun loadAnimeDetails(animeId: String) {
+    fun loadAnimeDetails(animeId: String, coverUrl: String? = null) {
         coroutineScope.launch {
             isLoading = true
             errorMessage = null
             try {
-                // 保存原始的封面 URL
-                val originalCoverUrl = selectedAnime?.coverUrl
+                // 保存原始的封面 URL（优先使用传入的，其次使用已有的）
+                val originalCoverUrl = coverUrl ?: selectedAnime?.coverUrl
 
                 // 获取剧集列表
                 val episodeList = bangumiApiClient.getEpisodes(animeId)
@@ -132,9 +133,15 @@ class HomeScreenState(
                 val details = bangumiApiClient.getAnimeDetails(animeId)
 
                 // 更新已放送集数，保留原始封面 URL（如果 API 返回的为空）
+                // 规范化标题：titleCn 为空时用 title 填充，两者都为空给默认值
                 selectedAnime = details.copy(
                     airedEpisodes = airedEpisodes,
-                    coverUrl = details.coverUrl ?: originalCoverUrl
+                    coverUrl = details.coverUrl ?: originalCoverUrl,
+                    titleCn = details.titleCn?.takeIf { it.isNotBlank() }
+                        ?: details.title.takeIf { it.isNotBlank() },
+                    title = details.title.takeIf { it.isNotBlank() }
+                        ?: details.titleCn?.takeIf { it.isNotBlank() }
+                        ?: "未知标题"
                 )
             } catch (e: Exception) {
                 errorMessage = "加载动漫详情失败: ${e.message}"
