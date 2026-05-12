@@ -7,6 +7,4 @@
 1. 代码要有必要的注释
 
 
-参考 F:\Project\kotlin\animeko 项目，ui 风格和视频播放参考该项目
-
 
