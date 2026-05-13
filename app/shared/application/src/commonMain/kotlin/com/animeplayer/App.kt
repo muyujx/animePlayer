@@ -47,8 +47,6 @@ import com.animeplayer.ui.home.FavoriteListScreen
 import com.animeplayer.ui.home.HomeContent
 import com.animeplayer.ui.home.HomeScreenState
 import com.animeplayer.ui.home.MineScreen
-import com.animeplayer.ui.home.AnimeListScreen
-import com.animeplayer.ui.home.EpisodeListScreen
 import com.animeplayer.ui.home.AnimeDetailScreen
 import com.animeplayer.ui.home.RankListScreen
 import com.animeplayer.ui.home.rememberHomeScreenState

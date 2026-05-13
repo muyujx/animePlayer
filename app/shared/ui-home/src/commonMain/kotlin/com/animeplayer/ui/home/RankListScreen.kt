@@ -16,8 +16,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.animeplayer.bangumi.BangumiHttpClient
 import com.animeplayer.ui.foundation.AsyncImage
-import io.ktor.client.*
+import com.animeplayer.utils.logging.Logger
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import kotlinx.coroutines.Dispatchers
@@ -122,14 +123,14 @@ suspend fun fetchRankData(page: Int = 1): List<RankItem> = withContext(Dispatche
             "https://bgm.tv/anime/browser?sort=rank&page=$page"
         }
         
-        val client = HttpClient()
+        val client = BangumiHttpClient.create()
         val response: HttpResponse = client.get(url)
         val html = response.bodyAsText()
         client.close()
         
         parseRankHtml(html)
     } catch (e: Exception) {
-        e.printStackTrace()
+        Logger.error("RankList", "获取排行数据失败: ${e.message}", e)
         emptyList()
     }
 }

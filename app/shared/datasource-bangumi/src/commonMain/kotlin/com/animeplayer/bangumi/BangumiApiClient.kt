@@ -233,32 +233,6 @@ class BangumiApiClient(
     }
 
     /**
-     * 获取热门动漫列表
-     * @param limit 返回数量限制，默认20
-     * @return 动漫列表
-     * @throws BangumiApiException 当API调用失败时
-     */
-    suspend fun getTrendingAnime(limit: Int = 20): List<Anime> {
-        return try {
-            val response: List<BangumiSubject> = httpClient.get("$apiBaseUrl/v0/search/subjects") {
-                parameter("type", 2) // 2 = anime
-                parameter("sort", "heat") // 按热度排序
-                parameter("limit", limit)
-            }.body()
-
-            response.map { subject -> mapSubjectToAnime(subject) }
-        } catch (e: ClientRequestException) {
-            throw BangumiApiException.ClientException("获取热门动漫列表失败: ${e.message}", e)
-        } catch (e: ServerResponseException) {
-            throw BangumiApiException.ServerException("服务器错误: ${e.message}", e)
-        } catch (e: IOException) {
-            throw BangumiApiException.NetworkException("网络连接失败: ${e.message}", e)
-        } catch (e: JsonConvertException) {
-            throw BangumiApiException.SerializationException("数据解析失败: ${e.message}", e)
-        }
-    }
-
-    /**
      * 从 Bangumi Next API 获取热门番剧列表
      * @param limit 返回数量限制，默认20，最大100
      * @return 番剧列表
@@ -366,22 +340,6 @@ class BangumiApiClient(
         } catch (e: JsonConvertException) {
             throw BangumiApiException.SerializationException("数据解析失败: ${e.message}", e)
         }
-    }
-
-    /**
-     * 获取剧集播放地址
-     * @param animeId 动漫ID
-     * @param episodeId 剧集ID
-     * @return 播放地址URL
-     * @throws NotImplementedError Bangumi API不直接提供播放地址，需要实现具体的播放地址获取逻辑
-     */
-    suspend fun getEpisodePlayUrl(animeId: String, episodeId: String): String {
-        // Bangumi API不直接提供播放地址，需要实现具体的播放地址获取逻辑
-        // TODO: 实现真实的播放地址获取逻辑，可能需要：
-        // 1. 解析Bangumi的播放页面
-        // 2. 使用其他数据源获取播放地址
-        // 3. 调用第三方API
-        throw NotImplementedError("Bangumi API不直接提供播放地址，需要实现具体的播放地址获取逻辑")
     }
 
     /**

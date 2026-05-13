@@ -1,33 +1,27 @@
 package com.animeplayer.datasource.web
 
-import com.animeplayer.utils.logging.Logger
+import com.animeplayer.bangumi.BangumiHttpClient
 import io.ktor.client.HttpClient
 
 /**
  * 网页视频源管理器
  */
 class WebMediaSourceManager(
-    private val httpClient: HttpClient = createDefaultHttpClient()
+    httpClient: HttpClient = BangumiHttpClient.create()
 ) {
     private var currentSource = WebMediaSourcePresets.getDefault()
     private val engine = WebMediaSourceEngine(httpClient, factoryProvider = { webViewVideoExtractorFactory })
 
     companion object {
         var webViewVideoExtractorFactory: WebViewVideoExtractorFactory? = null
-
-        fun createDefaultHttpClient(): HttpClient = HttpClient {
-            followRedirects = true
-        }
     }
 
-    fun setCurrentSource(source: WebMediaSourceConfig) { currentSource = source }
     fun setCurrentSourceByName(name: String): Boolean {
         val s = WebMediaSourcePresets.getByName(name) ?: return false
         currentSource = s
         return true
     }
     fun getCurrentSource() = currentSource
-    fun getAvailableSources() = WebMediaSourcePresets.getAll()
 
     suspend fun search(keyword: String) = engine.search(currentSource, keyword)
     suspend fun getEpisodes(detailUrl: String) = engine.getEpisodes(currentSource, detailUrl)

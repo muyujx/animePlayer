@@ -24,6 +24,7 @@ kotlin {
             implementation(project(":app:shared:video-player"))
             implementation(project(":app:shared:datasource-bangumi"))
             implementation(project(":app:shared:favorite"))
+            implementation(project(":utils:logging"))
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.ktor.client.core)
             implementation(libs.jsoup)
