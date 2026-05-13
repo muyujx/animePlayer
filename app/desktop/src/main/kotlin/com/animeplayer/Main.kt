@@ -19,7 +19,7 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.animeplayer.cef.DesktopWebViewVideoExtractorFactory
-import com.animeplayer.datasource.web.WebMediaSourceManager
+import com.animeplayer.videosource.engine.WebMediaSourceManager
 import com.animeplayer.platform.PlatformWindow
 import com.animeplayer.platform.window.HandleWindowsWindowProc
 import com.animeplayer.platform.window.rememberLayoutHitTestOwner

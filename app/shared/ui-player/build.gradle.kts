@@ -23,6 +23,7 @@ kotlin {
             implementation(project(":app:shared:ui-foundation"))
             implementation(project(":app:shared:video-player"))
             implementation(project(":app:shared:datasource-bangumi"))
+            implementation(project(":app:shared:video-source"))
             implementation(project(":utils:logging"))
         }
     }

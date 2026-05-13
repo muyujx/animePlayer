@@ -1,8 +1,6 @@
 package com.animeplayer.bangumi
 
 import com.animeplayer.bangumi.models.Anime
-import com.animeplayer.bangumi.models.AnimeCharacter
-import com.animeplayer.bangumi.models.AnimePerson
 import com.animeplayer.bangumi.models.AnimeTag
 import com.animeplayer.bangumi.models.Episode
 import io.ktor.client.*
@@ -114,86 +112,6 @@ private data class TrendingImages(
 )
 
 /**
- * 人物信息数据模型
- */
-@Serializable
-private data class BangumiPerson(
-    val id: Int,
-    val name: String,
-    val name_cn: String? = null,
-    val image: String? = null
-)
-
-/**
- * 人物职位数据模型
- */
-@Serializable
-private data class BangumiPersonPosition(
-    val id: Int,
-    val name: String,
-    val name_cn: String? = null
-)
-
-/**
- * 制作人员数据模型
- */
-@Serializable
-private data class BangumiSubjectPerson(
-    val person: BangumiPerson,
-    val position: BangumiPersonPosition
-)
-
-/**
- * 制作人员响应数据模型
- */
-@Serializable
-private data class BangumiSubjectPersonsResponse(
-    val data: List<BangumiSubjectPerson>
-)
-
-/**
- * 角色数据模型
- */
-@Serializable
-private data class BangumiCharacter(
-    val id: Int,
-    val name: String,
-    val name_cn: String? = null,
-    val image: String? = null
-)
-
-/**
- * 角色演员数据模型
- */
-@Serializable
-private data class BangumiCharacterActor(
-    val id: Int,
-    val name: String,
-    val name_cn: String? = null,
-    val image: String? = null
-)
-
-/**
- * 角色关联数据模型
- */
-@Serializable
-private data class BangumiSubjectCharacter(
-    val id: Int,
-    val name: String,
-    val name_cn: String? = null,
-    val image: String? = null,
-    val actors: List<BangumiCharacterActor> = emptyList()
-)
-
-/**
- * 角色响应数据模型
- */
-@Serializable
-private data class BangumiSubjectCharactersResponse(
-    val data: List<BangumiSubjectCharacter>
-)
-
-/**
  * Bangumi API异常
  * @param message 错误信息
  * @param cause 原因
@@ -268,24 +186,6 @@ class BangumiApiClient(
         return try {
             val subject: BangumiSubject = httpClient.get("$apiBaseUrl/v0/subjects/$animeId").body()
 
-            // 获取制作人员
-            val persons = try {
-                val personsResponse: BangumiSubjectPersonsResponse =
-                    httpClient.get("$apiBaseUrl/v0/subjects/$animeId/persons").body()
-                personsResponse.data.map { mapSubjectPersonToAnimePerson(it) }
-            } catch (e: Exception) {
-                emptyList()
-            }
-
-            // 获取角色
-            val characters = try {
-                val charactersResponse: BangumiSubjectCharactersResponse =
-                    httpClient.get("$apiBaseUrl/v0/subjects/$animeId/characters").body()
-                charactersResponse.data.map { mapSubjectCharacterToAnimeCharacter(it) }
-            } catch (e: Exception) {
-                emptyList()
-            }
-
             // 获取剧集列表来计算已放送集数
             val episodes = try {
                 getEpisodes(animeId)
@@ -299,7 +199,7 @@ class BangumiApiClient(
                 title.isNotBlank()
             }
 
-            mapSubjectToAnime(subject, persons, characters, airedEpisodes)
+            mapSubjectToAnime(subject, airedEpisodes)
         } catch (e: ClientRequestException) {
             if (e.response.status.value == 404) {
                 throw BangumiApiException.NotFoundException("动漫不存在: $animeId", e)
@@ -344,16 +244,9 @@ class BangumiApiClient(
 
     /**
      * 将BangumiSubject映射为Anime
-     * @param subject BangumiSubject数据模型
-     * @param persons 制作人员列表
-     * @param characters 角色列表
-     * @param airedEpisodes 已放送集数
-     * @return Anime数据模型
      */
     private fun mapSubjectToAnime(
         subject: BangumiSubject,
-        persons: List<AnimePerson> = emptyList(),
-        characters: List<AnimeCharacter> = emptyList(),
         airedEpisodes: Int = 0
     ): Anime {
         // 优先使用 images 对象中的图片，其次使用 image 字段
@@ -379,9 +272,7 @@ class BangumiApiClient(
             airDate = subject.date?.take(7), // 取年月部分
             totalEpisodes = subject.total_episodes,
             airedEpisodes = airedEpisodes,
-            tags = subject.tags.map { AnimeTag(it.name, it.count) },
-            persons = persons,
-            characters = characters
+            tags = subject.tags.map { AnimeTag(it.name, it.count) }
         )
     }
 
@@ -399,44 +290,6 @@ class BangumiApiClient(
             rating = subject.rating?.score,
             ratingCount = subject.rating?.total,
             summary = null
-        )
-    }
-
-    /**
-     * 将BangumiSubjectPerson映射为AnimePerson
-     * @param subjectPerson BangumiSubjectPerson数据模型
-     * @return AnimePerson数据模型
-     */
-    private fun mapSubjectPersonToAnimePerson(subjectPerson: BangumiSubjectPerson): AnimePerson {
-        return AnimePerson(
-            id = subjectPerson.person.id.toString(),
-            name = subjectPerson.person.name,
-            nameCn = subjectPerson.person.name_cn,
-            imageUrl = subjectPerson.person.image,
-            position = subjectPerson.position.name_cn ?: subjectPerson.position.name
-        )
-    }
-
-    /**
-     * 将BangumiSubjectCharacter映射为AnimeCharacter
-     * @param subjectCharacter BangumiSubjectCharacter数据模型
-     * @return AnimeCharacter数据模型
-     */
-    private fun mapSubjectCharacterToAnimeCharacter(subjectCharacter: BangumiSubjectCharacter): AnimeCharacter {
-        return AnimeCharacter(
-            id = subjectCharacter.id.toString(),
-            name = subjectCharacter.name,
-            nameCn = subjectCharacter.name_cn,
-            imageUrl = subjectCharacter.image,
-            actors = subjectCharacter.actors.map { actor ->
-                AnimePerson(
-                    id = actor.id.toString(),
-                    name = actor.name,
-                    nameCn = actor.name_cn,
-                    imageUrl = actor.image,
-                    position = "配音"
-                )
-            }
         )
     }
 

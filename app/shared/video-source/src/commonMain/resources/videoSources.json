@@ -1,0 +1,70 @@
+[
+  {
+    "name": "风铃动漫",
+    "baseUrl": "https://www.aafun.cc",
+    "searchURL": "https://www.aafun.cc/feng-s.html?wd=@keyword&submit=",
+    "searchList": "//*[contains(@class,'hl-one-list')]//li",
+    "searchName": "//*[contains(@class,'hl-item-title')]//a",
+    "searchResult": "//*[contains(@class,'hl-item-title')]//a/@href",
+    "searchCover": "//img/@data-src",
+    "chapterRoads": "//*[contains(@class,'hl-list-wrap')]",
+    "chapterResult": "//*[contains(@class,'hl-plays-list')]//li//a",
+    "useWebview": true,
+    "matchVideoUrlRegex": "(^https?://(?!.*https?://).+((\\.mp4)|(\\.mkv)|(\\.flv)|(m3u8)).*(\\?.+)?)|(akamaized)|(bilivideo\\.com)",
+    "matchNestedUrlRegex": ".+/player/\\?.+",
+    "defaultHeaders": {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "Referer": "https://www.aafun.cc/"
+    }
+  },
+  {
+    "name": "海星动漫",
+    "baseUrl": "https://m.haixingdmx.com",
+    "searchURL": "https://m.haixingdmx.com/s_all?kw=@keyword",
+    "searchList": "//li[contains(@class,'item')]",
+    "searchName": "//a[contains(@class,'itemtext')]",
+    "searchResult": "//a[contains(@class,'itemtext')]/@href",
+    "searchCover": "//div[contains(@class,'imgblock')]/@style",
+    "chapterRoads": "//div[contains(@class,'movurl') and contains(@style,'display:block')]//ul",
+    "chapterResult": "//li/a",
+    "useWebview": true,
+    "matchVideoUrlRegex": "(?:url=)?(https?://[^\\s&]+\\\\.m3u8)",
+    "defaultHeaders": {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "Referer": "https://m.haixingdmx.com/"
+    }
+  },
+  {
+    "name": "AGE动漫",
+    "baseUrl": "https://www.agedm.org",
+    "searchURL": "https://www.agedm.org/search?query=@keyword",
+    "searchList": "//div[2]/div/section/div/div/div/div",
+    "searchName": "//div/div[2]/h5/a",
+    "searchResult": "//div/div[2]/h5/a/@href",
+    "searchCover": "//div/div[1]/a/img/@src",
+    "chapterRoads": "//div[2]/div/section/div/div[2]/div[2]/div[2]/div",
+    "chapterResult": "//ul/li/a",
+    "useWebview": true,
+    "defaultHeaders": {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "Referer": "https://www.agedm.org/"
+    }
+  },
+  {
+    "name": "DM84",
+    "baseUrl": "https://dmbus.cc",
+    "searchURL": "https://dmbus.cc/s----------.html?wd=@keyword",
+    "searchList": "//div/div[3]/ul/li",
+    "searchName": "//div/a[2]",
+    "searchResult": "//div/a[2]/@href",
+    "searchCover": "//div/div[1]/a/img/@data-original",
+    "chapterRoads": "//div/div[4]/div/ul",
+    "chapterResult": "//li/a",
+    "useWebview": true,
+    "adBlocker": true,
+    "defaultHeaders": {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "Referer": "https://dmbus.cc/"
+    }
+  }
+]

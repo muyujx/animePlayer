@@ -25,6 +25,7 @@ kotlin {
             implementation(project(":app:shared:ui-home"))
             implementation(project(":app:shared:ui-player"))
             implementation(project(":app:shared:datasource-bangumi"))
+            implementation(project(":app:shared:video-source"))
             implementation(project(":app:shared:favorite"))
             implementation(libs.kotlinx.coroutines.core)
         }

@@ -50,7 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.animeplayer.bangumi.models.Anime
 import com.animeplayer.bangumi.models.Episode
-import com.animeplayer.datasource.web.WebMediaSourceManager
+import com.animeplayer.videosource.engine.WebMediaSourceManager
 import com.animeplayer.player.PlayerSurface
 import com.animeplayer.player.rememberPlayerController
 import com.animeplayer.source.VideoSource
@@ -91,15 +91,13 @@ fun PlayerScreen(
                 controller.setMedia(source.uri)
             }
             is VideoSource.Bangumi -> {
-                localError = "正在获取播放地址..."
+                localError = "正在获取视频地址..."
 
                 try {
                     val webSourceManager = WebMediaSourceManager()
                     source.sourceName?.let { name ->
                         webSourceManager.setCurrentSourceByName(name)
                     }
-                    val currentSourceName = webSourceManager.getCurrentSource().name
-                    localError = "正在从${currentSourceName}获取播放地址..."
 
                     val playInfo = source.animeName?.let { animeName ->
                         webSourceManager.getPlayUrlByEpisode(
@@ -119,15 +117,13 @@ fun PlayerScreen(
                 }
             }
             is VideoSource.Web -> {
-                localError = "正在获取播放地址..."
+                localError = "正在获取视频地址..."
 
                 try {
                     val webSourceManager = WebMediaSourceManager()
                     source.sourceName?.let { name ->
                         webSourceManager.setCurrentSourceByName(name)
                     }
-                    val currentSourceName = webSourceManager.getCurrentSource().name
-                    localError = "正在从${currentSourceName}获取播放地址..."
 
                     val playInfo = webSourceManager.getPlayUrlByEpisode(
                         animeName = source.animeName,

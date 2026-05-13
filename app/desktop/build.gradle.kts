@@ -13,6 +13,7 @@ dependencies {
     implementation(project(":app:shared:application"))
     implementation(project(":app:shared:ui-foundation"))
     implementation(project(":app:shared:datasource-bangumi"))
+    implementation(project(":app:shared:video-source"))
     implementation(project(":utils:logging"))
     implementation(compose.desktop.currentOs)
     implementation(libs.compose.material3)

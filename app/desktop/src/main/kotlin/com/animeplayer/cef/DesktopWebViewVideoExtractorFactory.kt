@@ -1,7 +1,7 @@
 package com.animeplayer.cef
 
-import com.animeplayer.datasource.web.WebViewVideoExtractor
-import com.animeplayer.datasource.web.WebViewVideoExtractorFactory
+import com.animeplayer.videosource.engine.WebViewVideoExtractor
+import com.animeplayer.videosource.engine.WebViewVideoExtractorFactory
 import com.animeplayer.utils.logging.Logger
 import kotlinx.coroutines.*
 import java.io.File

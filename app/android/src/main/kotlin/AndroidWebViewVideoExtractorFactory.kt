@@ -7,8 +7,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import com.animeplayer.datasource.web.WebViewVideoExtractor
-import com.animeplayer.datasource.web.WebViewVideoExtractorFactory
+import com.animeplayer.videosource.engine.WebViewVideoExtractor
+import com.animeplayer.videosource.engine.WebViewVideoExtractorFactory
 import com.animeplayer.utils.logging.Logger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -56,11 +56,13 @@ private class AndroidWebViewVideoExtractor : WebViewVideoExtractor {
                     Logger.debug("AndroidWebViewVideoExtractor", "检测到嵌套页面URL，跳过拦截: $url")
                     return false
                 }
-                // 检查是否是视频URL
-                if (regex.containsMatchIn(url)) {
+                // 检查是否是视频URL（支持正则捕获组，捕获组优先）
+                val match = regex.find(url)
+                if (match != null) {
+                    val videoUrl = match.groupValues.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: match.value
                     if (!deferred.isCompleted) {
-                        Logger.debug("AndroidWebViewVideoExtractor", "拦截到视频URL: $url")
-                        deferred.complete(url)
+                        Logger.debug("AndroidWebViewVideoExtractor", "拦截到视频URL: $videoUrl")
+                        deferred.complete(videoUrl)
                     }
                     return true
                 }
@@ -124,6 +126,10 @@ private class AndroidWebViewVideoExtractor : WebViewVideoExtractor {
                         request: WebResourceRequest?
                     ): WebResourceResponse? {
                         val url = request?.url?.toString() ?: return super.shouldInterceptRequest(view, request)
+                        // 诊断：打印含 m3u8 的URL
+                        if (url.contains("m3u8")) {
+                            Logger.debug("AndroidWebViewVideoExtractor", "shouldInterceptRequest: m3u8 URL = $url")
+                        }
                         if (handleUrl(url)) {
                             return WebResourceResponse(
                                 "text/plain", "UTF-8", 500,
@@ -137,6 +143,9 @@ private class AndroidWebViewVideoExtractor : WebViewVideoExtractor {
                     
                     override fun onLoadResource(view: WebView?, url: String?) {
                         if (url != null) {
+                            if (url.contains("m3u8")) {
+                                Logger.debug("AndroidWebViewVideoExtractor", "onLoadResource: m3u8 URL = $url")
+                            }
                             handleUrl(url)
                         }
                         super.onLoadResource(view, url)
